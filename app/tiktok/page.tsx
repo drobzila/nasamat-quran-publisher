@@ -31,16 +31,44 @@ export default function TikTokPublisherPage() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  function savePreviewSettings() {
+  const [uploading, setUploading] = useState(false);
+
+  async function uploadDraft() {
     if (!file) {
       setNotice("اختر ملف فيديو أولاً.");
+      return;
+    }
+    if (file.type !== "video/mp4") {
+      setNotice("يرجى اختيار ملف MP4 صالح.");
+      return;
+    }
+    if (file.size < 1 || file.size > 64 * 1024 * 1024) {
+      setNotice("يجب ألا يتجاوز حجم الفيديو 64 ميغابايت.");
       return;
     }
     if (!reviewed) {
       setNotice("يرجى تأكيد مراجعة الفيديو وإعدادات الخصوصية أولاً.");
       return;
     }
-    setNotice("تم التحقق من إدخالات المعاينة محلياً فقط. لم يُرفع الفيديو ولم يُنشر على TikTok.");
+
+    setUploading(true);
+    setNotice("جارٍ رفع الفيديو إلى TikTok Inbox كمسودة...");
+    try {
+      const response = await fetch("/api/tiktok/upload", {
+        method: "POST",
+        headers: { "Content-Type": "video/mp4" },
+        body: file,
+      });
+      const result = await response.json();
+      if (!response.ok || result.success !== true || result.status !== "uploaded_to_inbox") {
+        throw new Error(result.message || "تعذر تأكيد رفع المسودة.");
+      }
+      setNotice("نجح رفع الفيديو إلى TikTok Inbox كمسودة. افتح تطبيق TikTok لمراجعته وإكمال النشر يدوياً.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "حدث خطأ أثناء رفع الفيديو.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   return (
@@ -48,7 +76,7 @@ export default function TikTokPublisherPage() {
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <a href="/dashboard" className="text-sm font-bold text-forest hover:underline">← العودة إلى لوحة التحكم</a>
-          <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">واجهة تجريبية — لا تنشر بعد</span>
+          <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">رفع المسودات — النشر المباشر غير متاح</span>
         </header>
 
         <section className="mb-8 rounded-3xl bg-[#173d2d] p-6 text-white sm:p-9">
@@ -75,7 +103,7 @@ export default function TikTokPublisherPage() {
               <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/50 px-5 py-9 text-center transition hover:bg-emerald-50">
                 <span className="text-3xl">▧</span>
                 <span className="mt-3 text-sm font-black text-forest">{file ? file.name : "اختر ملف فيديو"}</span>
-                <span className="mt-1 text-xs text-slate-500">MP4 · المعاينة لا ترفع الملف إلى الخادم</span>
+                <span className="mt-1 text-xs text-slate-500">MP4 · سيتم رفعه كمسودة بعد تأكيدك</span>
                 <input
                   type="file"
                   accept="video/mp4"
@@ -137,16 +165,16 @@ export default function TikTokPublisherPage() {
             </div>
 
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
-              النشر المباشر غير موصول بهذه الواجهة بعد. لن يتم إرسال أي فيديو إلى TikTok من هذه الصفحة.
+              زر الإرسال يرفع الفيديو إلى Inbox كمسودة فقط عبر خادم آمن. لا ينشره علناً ولا يرسل الوصف أو إعدادات التفاعل؛ أكمل مراجعتها داخل TikTok.
             </div>
 
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm leading-6">
               <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} className="mt-1 h-4 w-4 accent-emerald-700" />
-              <span>راجعت الفيديو والوصف وإعدادات الخصوصية، وأوافق على استخدامها في عملية النشر عند تفعيل التكامل.</span>
+              <span>راجعت الفيديو. أوافق على رفعه إلى صندوق TikTok كمسودة لأراجعه وأكمل نشره يدوياً.</span>
             </label>
 
-            <button onClick={savePreviewSettings} className="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-black text-white transition hover:bg-[#12563c]">
-              مراجعة إعدادات المعاينة
+            <button onClick={uploadDraft} disabled={uploading || !file || !reviewed} className="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-black text-white transition hover:bg-[#12563c] disabled:cursor-not-allowed disabled:opacity-50">
+              {uploading ? "جارٍ الرفع..." : "رفع إلى TikTok Inbox كمسودة"}
             </button>
             {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">{notice}</p>}
           </section>
