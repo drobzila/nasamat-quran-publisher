@@ -31,6 +31,7 @@ export default function Home() {
           <a href="#features" className="transition hover:text-forest">المميزات</a>
           <a href="#platforms" className="transition hover:text-forest">المنصات</a>
           <a href="#about" className="transition hover:text-forest">عن المشروع</a>
+          <a href="/dashboard" className="transition hover:text-forest">لوحة التحكم التجريبية</a>
         </nav>
         <a href="mailto:hello@nasamat.example" className="rounded-full border border-forest/15 bg-white px-5 py-2.5 text-sm font-bold text-forest transition hover:bg-mint">
           تواصل معنا
@@ -55,8 +56,8 @@ export default function Home() {
             <a href="#features" className="rounded-full bg-forest px-7 py-3.5 text-sm font-bold text-white shadow-soft transition hover:-translate-y-0.5 hover:bg-[#12563c]">
               اكتشف المنصة
             </a>
-            <a href="#platforms" className="rounded-full border border-slate-200 bg-white px-7 py-3.5 text-sm font-bold text-slate-700 transition hover:border-forest/30 hover:text-forest">
-              المنصات المدعومة
+            <a href="/dashboard" className="rounded-full border border-slate-200 bg-white px-7 py-3.5 text-sm font-bold text-slate-700 transition hover:border-forest/30 hover:text-forest">
+              جرّب لوحة التحكم
             </a>
           </div>
           <p className="mt-5 text-xs leading-6 text-slate-400">المشروع في مرحلة التأسيس — ربط الحسابات والنشر سيُتاحان بعد استكمال التطوير والموافقات اللازمة.</p>
