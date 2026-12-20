@@ -4,10 +4,6 @@ A multi-platform publishing and content management platform for Quran creators.
 
 منصة لإدارة محتوى قنوات القرآن الكريم وتجهيز المنشورات وجدولتها عبر منصات التواصل الاجتماعي.
 
-## Product vision
-
-Help Quran creators manage their media, captions, publishing schedule, and connected social accounts from one clear dashboard.
-
 ## Initial technology
 
 - Next.js App Router
@@ -18,20 +14,23 @@ Help Quran creators manage their media, captions, publishing schedule, and conne
 
 ## Current status
 
-**Foundation stage.** The repository contains an Arabic RTL landing page and the initial application scaffold. Authentication, database, media storage, OAuth, and publishing integrations are not implemented yet.
+**UI prototype stage.** The repository contains an Arabic RTL landing page and an interactive dashboard prototype with overview, media library, publishing calendar, social account screens, analytics, and settings.
+
+The dashboard currently uses sample data and browser-local state only. Authentication, database persistence, real media uploads, OAuth, and publishing integrations are not implemented yet.
 
 TikTok publishing depends on the permissions and approval granted to the developer application. The same principle applies to every connected platform.
 
 ## Run locally
 
-Requirements: Node.js LTS and Git.
+Requirements: Node.js and Git.
 
-```bash
-npm install
-npm run dev
+PowerShell on Windows:
+```powershell
+npm.cmd install
+npm.cmd run dev
 ```
 
-Open http://localhost:3000.
+Then open http://localhost:3000 for the landing page or http://localhost:3000/dashboard for the dashboard preview.
 
 ## Environment variables
 
