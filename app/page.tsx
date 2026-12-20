@@ -33,7 +33,9 @@ export default function Home() {
           <a href="#about" className="transition hover:text-forest">عن المشروع</a>
           <a href="/dashboard" className="transition hover:text-forest">لوحة التحكم التجريبية</a>
         </nav>
-        <a href="/privacy" className="rounded-full border border-forest/15 bg-white px-5 py-2.5 text-sm font-bold text-forest transition hover:bg-mint">\n          الخصوصية\n        </a>
+        <a href="/privacy" className="rounded-full border border-forest/15 bg-white px-5 py-2.5 text-sm font-bold text-forest transition hover:bg-mint">
+          الخصوصية
+        </a>
       </header>
 
       <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-14 sm:px-8 md:grid-cols-2 md:pb-28 md:pt-20">
@@ -146,7 +148,14 @@ export default function Home() {
         <p className="mx-auto mt-5 max-w-xl text-sm leading-8 text-emerald-50/75">نعمل على بناء منصة موثوقة تحترم خصوصية أصحاب القنوات وشروط كل منصة اجتماعية.</p>
       </section>
 
-      <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 pb-8 text-center text-xs text-slate-400 sm:px-8 md:flex-row md:items-center md:justify-between">\n        <span>© {new Date().getFullYear()} نسمات للنشر.</span>\n        <nav className="flex justify-center gap-5">\n          <a href="/terms" className="hover:text-forest">شروط الاستخدام</a>\n          <a href="/privacy" className="hover:text-forest">سياسة الخصوصية</a>\n        </nav>\n        <span>مشروع قيد التطوير — لا توجد حالياً خدمة نشر فعّالة.</span>\n      </footer>
+      <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 pb-8 text-center text-xs text-slate-400 sm:px-8 md:flex-row md:items-center md:justify-between">
+        <span>© {new Date().getFullYear()} نسمات للنشر.</span>
+        <nav className="flex justify-center gap-5">
+          <a href="/terms" className="hover:text-forest">شروط الاستخدام</a>
+          <a href="/privacy" className="hover:text-forest">سياسة الخصوصية</a>
+        </nav>
+        <span>مشروع قيد التطوير — لا توجد حالياً خدمة نشر فعّالة.</span>
+      </footer>
     </main>
   );
 }
