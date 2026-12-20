@@ -8,14 +8,34 @@ A multi-platform publishing and content management platform for Quran creators.
 
 Help Quran creators manage their media, captions, publishing schedule, and connected social accounts from one clear dashboard.
 
-## Planned MVP
+## Initial technology
 
-- Arabic-first interface with RTL support.
-- Secure user accounts and isolated workspaces.
-- Media library and publishing calendar.
-- Platform connection flows with explicit user consent.
-- Publishing status, history, and useful error messages.
-- Public Terms of Service and Privacy Policy pages before any public launch.
+- Next.js App Router
+- React + TypeScript
+- Tailwind CSS
+- Supabase (planned for authentication and database)
+- Cloudflare Workers (planned for secure integration endpoints where appropriate)
+
+## Current status
+
+**Foundation stage.** The repository contains an Arabic RTL landing page and the initial application scaffold. Authentication, database, media storage, OAuth, and publishing integrations are not implemented yet.
+
+TikTok publishing depends on the permissions and approval granted to the developer application. The same principle applies to every connected platform.
+
+## Run locally
+
+Requirements: Node.js LTS and Git.
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+## Environment variables
+
+Copy `.env.example` to `.env.local` when backend services are introduced. Never commit real credentials or expose private secrets through `NEXT_PUBLIC_` variables.
 
 ## Development principles
 
@@ -26,14 +46,6 @@ Help Quran creators manage their media, captions, publishing schedule, and conne
 - Do not claim a post is published until the platform confirms it.
 - Keep each creator's data isolated from other accounts.
 
-## Initial architecture
+## Roadmap
 
-The stack will be selected before implementation. The first milestone is to agree on the application framework, authentication, database, and deployment approach.
-
-## Status
-
-**Planning / initial setup.** No social platform integration is active yet. TikTok publishing depends on the permissions and approval granted to the developer application.
-
-## Contributing
-
-This project is currently being built in stages. Please open an issue before proposing major architectural changes.
+See [docs/ROADMAP.md](docs/ROADMAP.md) for milestones and release requirements.
