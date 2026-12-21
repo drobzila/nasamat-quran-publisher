@@ -14,7 +14,7 @@ const features = [
 function BrandMark() {
   return (
     <img
-      src="/nasamat-icon.svg"
+      src="/nasamat-icon.png"
       alt="شعار نسمات"
       width={40}
       height={40}
