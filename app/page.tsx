@@ -13,9 +13,13 @@ const features = [
 
 function BrandMark() {
   return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-forest text-xl text-white shadow-soft" aria-hidden="true">
-      ن
-    </div>
+    <img
+      src="/nasamat-icon.svg"
+      alt="شعار نسمات"
+      width={40}
+      height={40}
+      className="h-10 w-10 rounded-2xl shadow-soft"
+    />
   );
 }
 
