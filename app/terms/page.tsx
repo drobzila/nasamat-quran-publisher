@@ -19,7 +19,7 @@ export default function TermsPage() {
       <article className="mx-auto max-w-3xl rounded-3xl border border-emerald-900/10 bg-white p-6 shadow-sm sm:p-10">
         <Link href="/" className="text-sm font-bold text-emerald-800 hover:underline">← العودة إلى نسمات</Link>
         <div className="mt-8 flex items-center gap-3">
-          <img src="/nasamat-icon.svg" alt="شعار نسمات" width={48} height={48} className="h-12 w-12 rounded-xl" />
+          <img src="/nasamat-icon.png" alt="شعار نسمات" width={48} height={48} className="h-12 w-12 rounded-xl" />
           <p className="text-sm font-bold text-emerald-700">Nasamat Quran Publisher</p>
         </div>
         <h1 className="mt-2 text-3xl font-black">شروط الاستخدام</h1>
