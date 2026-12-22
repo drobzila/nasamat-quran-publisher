@@ -307,8 +307,10 @@ async function handleIngest(request, env) {
   }
   let title = "";
   try {
-    const encoded = request.headers.get("X-Nasamat-Video-Title") || "";
-    title = new TextDecoder().decode(Uint8Array.from(atob(encoded.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
+    let encoded = request.headers.get("X-Nasamat-Video-Title") || "";
+    encoded = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    while (encoded.length % 4) encoded += "=";
+    title = new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)));
   } catch { title = "تلاوة قرآنية جديدة"; }
   const key = "pending/" + id + ".mp4";
   await env.TIKTOK_VIDEOS.put(key, request.body, {
