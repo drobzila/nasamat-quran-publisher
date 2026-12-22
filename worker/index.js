@@ -159,9 +159,18 @@ async function handleDirectPost(request, env) {
     }, 400);
   }
 
-  const disableComment = form.get("disable_comment") === "true";
-  const disableDuet = form.get("disable_duet") === "true";
-  const disableStitch = form.get("disable_stitch") === "true";
+  const allowComment = form.get("allow_comment") === "true";
+  const allowDuet = form.get("allow_duet") === "true";
+  const allowStitch = form.get("allow_stitch") === "true";
+  const commercialContent = form.get("commercial_content") === "true";
+  const brandOrganicToggle = commercialContent && form.get("brand_organic_toggle") === "true";
+  const brandContentToggle = commercialContent && form.get("brand_content_toggle") === "true";
+  if (commercialContent && !brandOrganicToggle && !brandContentToggle) {
+    return jsonResponse({ success: false, error: "Select whether this commercial content promotes your own brand, a third-party brand, or both." }, 400);
+  }
+  if (brandContentToggle && privacyLevel === "SELF_ONLY") {
+    return jsonResponse({ success: false, error: "Branded content cannot use private-only visibility." }, 400);
+  }
   const videoBytes = await video.arrayBuffer();
   const videoSize = videoBytes.byteLength;
 
@@ -181,11 +190,11 @@ async function handleDirectPost(request, env) {
         post_info: {
           title,
           privacy_level: privacyLevel,
-          disable_comment: Boolean(creator.comment_disabled || disableComment),
-          disable_duet: Boolean(creator.duet_disabled || disableDuet),
-          disable_stitch: Boolean(creator.stitch_disabled || disableStitch),
-          brand_content_toggle: false,
-          brand_organic_toggle: false,
+          disable_comment: Boolean(creator.comment_disabled || !allowComment),
+          disable_duet: Boolean(creator.duet_disabled || !allowDuet),
+          disable_stitch: Boolean(creator.stitch_disabled || !allowStitch),
+          brand_content_toggle: brandContentToggle,
+          brand_organic_toggle: brandOrganicToggle,
         },
         source_info: {
           source: "FILE_UPLOAD",
