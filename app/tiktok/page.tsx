@@ -34,9 +34,6 @@ export default function TikTokPublisherPage() {
   const [commercialContent, setCommercialContent] = useState(false);
   const [promotesOwnBrand, setPromotesOwnBrand] = useState(false);
   const [brandedContent, setBrandedContent] = useState(false);
-  const [disableComments, setDisableComments] = useState(false);
-  const [disableDuet, setDisableDuet] = useState(false);
-  const [disableStitch, setDisableStitch] = useState(false);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
