@@ -38,6 +38,7 @@ export default function TikTokPublisherPage() {
   const [duration, setDuration] = useState<number | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [importing, setImporting] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +80,34 @@ export default function TikTokPublisherPage() {
   const privacyOptions = creator?.privacy_level_options || [];
   const canPublish = Boolean(connected && file && consent && !busy && durationOk);
 
+
+  async function logoutTikTok() {
+    setLoggingOut(true);
+    setKind("info");
+    setNotice("جارٍ تسجيل الخروج من نسمات...");
+    try {
+      const response = await fetch("/api/tiktok/logout", {
+        method: "POST",
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.error || "تعذر تسجيل الخروج.");
+      }
+      setCreator(null);
+      setFile(null);
+      setCaption("");
+      setConsent(false);
+      setPendingCount(0);
+      setKind("success");
+      setNotice("تم تسجيل الخروج من نسمات. يمكنك ربط حساب TikTok من جديد.");
+    } catch (error) {
+      setKind("error");
+      setNotice(error instanceof Error ? error.message : "تعذر تسجيل الخروج.");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   async function importLatestVideo() {
     setImporting(true);
@@ -198,10 +227,16 @@ export default function TikTokPublisherPage() {
               {connected ? "إعادة ربط الحساب وتحديث الصلاحيات" : "ربط حساب TikTok"}
             </a>
             {creator && (
-              <span className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm text-emerald-50/90">
-                {creator.creator_avatar_url && <img src={creator.creator_avatar_url} alt="" className="h-7 w-7 rounded-full" />}
-                الحساب: @{creator.creator_username || creator.creator_nickname || "TikTok"}
-              </span>
+              <>
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm text-emerald-50/90">
+                  {creator.creator_avatar_url && <img src={creator.creator_avatar_url} alt="" className="h-7 w-7 rounded-full" />}
+                  الحساب: @{creator.creator_username || creator.creator_nickname || "TikTok"}
+                </span>
+                <button type="button" onClick={logoutTikTok} disabled={loggingOut || busy}
+                  className="rounded-xl border border-white/30 px-5 py-3 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50">
+                  {loggingOut ? "جارٍ تسجيل الخروج..." : "تسجيل الخروج"}
+                </button>
+              </>
             )}
           </div>
           {!connected && <p className="mt-4 text-sm text-amber-100">اربط الحساب ووافق على صلاحية النشر المباشر video.publish.</p>}
