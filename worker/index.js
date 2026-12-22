@@ -285,6 +285,75 @@ async function handleDirectPostStatus(request, env) {
   });
 }
 
+
+async function handleIngest(request, env) {
+  const suppliedKey = request.headers.get("X-Nasamat-Upload-Key") || "";
+  if (!secureKeyMatch(suppliedKey, env.TIKTOK_UPLOAD_SECRET)) {
+    return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+  }
+  if (!env.TIKTOK_VIDEOS) {
+    return jsonResponse({ success: false, error: "Video storage is not configured." }, 503);
+  }
+  const size = Number(request.headers.get("Content-Length") || "0");
+  if (!Number.isSafeInteger(size) || size < 1 || size > 64 * 1024 * 1024) {
+    return jsonResponse({ success: false, error: "Video must be between 1 byte and 64 MiB." }, 413);
+  }
+  if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("video/mp4")) {
+    return jsonResponse({ success: false, error: "MP4 required." }, 415);
+  }
+  const id = request.headers.get("X-Nasamat-Video-Id") || "";
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) {
+    return jsonResponse({ success: false, error: "Invalid video identifier." }, 400);
+  }
+  let title = "";
+  try {
+    const encoded = request.headers.get("X-Nasamat-Video-Title") || "";
+    title = new TextDecoder().decode(Uint8Array.from(atob(encoded.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
+  } catch { title = "تلاوة قرآنية جديدة"; }
+  const key = "pending/" + id + ".mp4";
+  await env.TIKTOK_VIDEOS.put(key, request.body, {
+    httpMetadata: { contentType: "video/mp4" },
+    customMetadata: { title: title.slice(0, 2200), createdAt: new Date().toISOString(), source: "Quran_rendering" },
+  });
+  return jsonResponse({ success: true, id, title: title.slice(0, 2200), size });
+}
+
+async function handlePendingList(request, env) {
+  const account = await getSessionAccount(request, env);
+  if (!account) return jsonResponse({ success: false, error: "Reconnect your TikTok account." }, 401);
+  if (!env.TIKTOK_VIDEOS) return jsonResponse({ success: false, error: "Video storage is not configured." }, 503);
+  const listed = await env.TIKTOK_VIDEOS.list({ prefix: "pending/", limit: 30 });
+  const videos = [];
+  for (const item of listed.objects) {
+    videos.push({
+      id: item.key.slice("pending/".length).replace(/\\.mp4$/, ""),
+      title: item.customMetadata?.title || "تلاوة قرآنية جديدة",
+      created_at: item.customMetadata?.createdAt || item.uploaded?.toISOString?.() || "",
+      size: item.size,
+    });
+  }
+  videos.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return jsonResponse({ success: true, videos });
+}
+
+async function handlePendingVideo(request, env, id) {
+  const account = await getSessionAccount(request, env);
+  if (!account) return jsonResponse({ success: false, error: "Reconnect your TikTok account." }, 401);
+  if (!env.TIKTOK_VIDEOS) return jsonResponse({ success: false, error: "Video storage is not configured." }, 503);
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return jsonResponse({ success: false, error: "Invalid video identifier." }, 400);
+  const object = await env.TIKTOK_VIDEOS.get("pending/" + id + ".mp4");
+  if (!object) return jsonResponse({ success: false, error: "Pending video not found." }, 404);
+  return new Response(object.body, {
+    headers: {
+      "Content-Type": "video/mp4",
+      "Content-Length": String(object.size),
+      "Content-Disposition": 'attachment; filename="Quran_TikTok.mp4"',
+      "Cache-Control": "private, no-store",
+      "X-Nasamat-Video-Title": encodeURIComponent(object.customMetadata?.title || ""),
+    },
+  });
+}
+
 function clearCookie() {
   return "tt_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
 }
@@ -831,6 +900,18 @@ export default {
     const url = new URL(request.url);
 
     try {
+
+      if (request.method === "POST" && url.pathname === "/api/tiktok/ingest") {
+        return await handleIngest(request, env);
+      }
+      if (request.method === "GET" && url.pathname === "/api/tiktok/pending") {
+        return await handlePendingList(request, env);
+      }
+      const pendingVideoMatch = url.pathname.match(/^\\/api\\/tiktok\\/pending\\/([a-zA-Z0-9_-]{1,100})$/);
+      if (request.method === "GET" && pendingVideoMatch) {
+        return await handlePendingVideo(request, env, pendingVideoMatch[1]);
+      }
+
       if (request.method === "GET" && url.pathname === "/api/tiktok/creator-info") {
         return await handleCreatorInfo(request, env);
       }
