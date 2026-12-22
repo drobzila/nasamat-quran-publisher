@@ -5,9 +5,8 @@ This folder contains the Cloudflare Worker source for the existing `calm-rice-36
 ## Deploy safely
 
 1. Keep the existing Worker secrets and the existing KV namespace.
-2. Run `npx wrangler kv namespace list` and copy the ID of the namespace already bound as `TIKTOK_TOKENS`.
-3. Copy `wrangler.toml.example` to `wrangler.toml` and replace the placeholder KV ID.
-4. From this folder, run `npx wrangler deploy`.
+2. The committed `wrangler.toml` is already configured with the existing `TIKTOK_TOKENS` namespace ID supplied by the project owner.
+3. From this folder, run `npx wrangler deploy`.
 
 Do **not** create a new KV namespace: the existing encrypted OAuth records are stored in the current namespace.
 
@@ -17,7 +16,7 @@ The Worker expects these existing bindings/secrets:
 - `TIKTOK_CLIENT_SECRET`
 - `TOKEN_ENCRYPTION_KEY`
 
-`TIKTOK_UPLOAD_SECRET` remains needed only by the legacy draft-upload endpoint.
+The old draft-upload route is disabled and returns HTTP 410.
 
 ## OAuth reauthorization
 
