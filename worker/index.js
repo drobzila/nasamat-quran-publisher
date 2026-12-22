@@ -843,18 +843,11 @@ export default {
         return await handleDirectPostStatus(request, env);
       }
 
-      if (
-        request.method === "POST" &&
-        url.pathname === "/api/tiktok/upload"
-      ) {
-        if (!env.TIKTOK_UPLOAD_SECRET) {
-          return jsonResponse(
-            { success: false, error: "Upload configuration missing" },
-            500
-          );
-        }
-
-        return await handleVideoUpload(request, env);
+      if (url.pathname === "/api/tiktok/upload") {
+        return jsonResponse({
+          success: false,
+          error: "Draft uploads are disabled. Use the authenticated Direct Post page.",
+        }, 410);
       }
 
       if (request.method !== "GET") {
