@@ -328,7 +328,7 @@ async function handlePendingList(request, env) {
   const videos = [];
   for (const item of listed.objects) {
     videos.push({
-      id: item.key.slice("pending/".length).replace(/\\.mp4$/, ""),
+      id: item.key.slice("pending/".length).replace(/\.mp4$/, ""),
       title: item.customMetadata?.title || "تلاوة قرآنية جديدة",
       created_at: item.customMetadata?.createdAt || item.uploaded?.toISOString?.() || "",
       size: item.size,
