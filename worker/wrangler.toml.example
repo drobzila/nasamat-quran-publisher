@@ -1,0 +1,9 @@
+name = "calm-rice-36cb"
+main = "index.js"
+compatibility_date = "2026-12-22"
+
+# Replace this placeholder with the existing TIKTOK_TOKENS KV namespace ID.
+# Keep the existing namespace; do not create a new one or OAuth tokens will appear missing.
+[[kv_namespaces]]
+binding = "TIKTOK_TOKENS"
+id = "REPLACE_WITH_EXISTING_KV_NAMESPACE_ID"
