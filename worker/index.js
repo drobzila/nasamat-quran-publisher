@@ -909,7 +909,7 @@ export default {
       if (request.method === "GET" && url.pathname === "/api/tiktok/pending") {
         return await handlePendingList(request, env);
       }
-      const pendingVideoMatch = url.pathname.match(/^\\/api\\/tiktok\\/pending\\/([a-zA-Z0-9_-]{1,100})$/);
+      const pendingVideoMatch = url.pathname.match(/^\/api\/tiktok\/pending\/([a-zA-Z0-9_-]{1,100})$/);
       if (request.method === "GET" && pendingVideoMatch) {
         return await handlePendingVideo(request, env, pendingVideoMatch[1]);
       }
