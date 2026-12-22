@@ -2,72 +2,148 @@
 
 import { useEffect, useState } from "react";
 
-type Visibility = "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "SELF_ONLY";
-
-const visibilityLabels: Record<Visibility, string> = {
-  PUBLIC_TO_EVERYONE: "عام — الجميع",
-  MUTUAL_FOLLOW_FRIENDS: "الأصدقاء",
-  SELF_ONLY: "خاص — أنا فقط",
+type Visibility = "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY";
+type CreatorInfo = {
+  creator_username?: string;
+  creator_nickname?: string;
+  creator_avatar_url?: string;
+  privacy_level_options: Visibility[];
+  comment_disabled: boolean;
+  duet_disabled: boolean;
+  stitch_disabled: boolean;
+  max_video_post_duration_sec?: number;
 };
 
+const labels: Record<Visibility, string> = {
+  PUBLIC_TO_EVERYONE: "عام — الجميع",
+  MUTUAL_FOLLOW_FRIENDS: "الأصدقاء — متابعة متبادلة",
+  FOLLOWER_OF_CREATOR: "المتابعون",
+  SELF_ONLY: "خاص — أنا فقط",
+};
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default function TikTokPublisherPage() {
+  const [creator, setCreator] = useState<CreatorInfo | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [preview, setPreview] = useState("");
   const [caption, setCaption] = useState("");
-  const [visibility, setVisibility] = useState<Visibility>("SELF_ONLY");
-  const [allowComments, setAllowComments] = useState(true);
-  const [allowDuet, setAllowDuet] = useState(false);
-  const [allowStitch, setAllowStitch] = useState(false);
-  const [reviewed, setReviewed] = useState(false);
+  const [privacy, setPrivacy] = useState<Visibility>("SELF_ONLY");
+  const [disableComments, setDisableComments] = useState(false);
+  const [disableDuet, setDisableDuet] = useState(false);
+  const [disableStitch, setDisableStitch] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [kind, setKind] = useState<"info" | "success" | "error">("info");
+  const [duration, setDuration] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/tiktok/creator-info", { cache: "no-store" })
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok || data.success !== true) throw new Error("not_connected");
+        if (cancelled) return;
+        const info = data.creator as CreatorInfo;
+        setCreator(info);
+        const options = info.privacy_level_options || [];
+        if (options.length) setPrivacy(options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0]);
+        setDisableComments(Boolean(info.comment_disabled));
+        setDisableDuet(Boolean(info.duet_disabled));
+        setDisableStitch(Boolean(info.stitch_disabled));
+      })
+      .catch(() => { if (!cancelled) setCreator(null); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!file) {
-      setPreviewUrl("");
+      setPreview("");
+      setDuration(null);
       return;
     }
     const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
+    setPreview(url);
+    const probe = document.createElement("video");
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => setDuration(Number.isFinite(probe.duration) ? probe.duration : null);
+    probe.src = url;
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const [uploading, setUploading] = useState(false);
+  const connected = Boolean(creator);
+  const maxDuration = creator?.max_video_post_duration_sec;
+  const durationOk = duration === null || maxDuration === undefined || duration <= maxDuration;
+  const privacyOptions = creator?.privacy_level_options || [];
+  const canPublish = Boolean(connected && file && consent && !busy && durationOk);
 
-  async function uploadDraft() {
-    if (!file) {
-      setNotice("اختر ملف فيديو أولاً.");
-      return;
-    }
-    if (file.type !== "video/mp4") {
-      setNotice("يرجى اختيار ملف MP4 صالح.");
-      return;
+  async function publishNow() {
+    if (!creator || !file) return;
+    if (file.type !== "video/mp4" && !file.name.toLowerCase().endsWith(".mp4")) {
+      setKind("error"); setNotice("يرجى اختيار ملف MP4."); return;
     }
     if (file.size < 1 || file.size > 64 * 1024 * 1024) {
-      setNotice("يجب ألا يتجاوز حجم الفيديو 64 ميغابايت.");
-      return;
+      setKind("error"); setNotice("حجم الفيديو يجب ألا يتجاوز 64 ميغابايت."); return;
     }
-    if (!reviewed) {
-      setNotice("يرجى تأكيد مراجعة الفيديو وإعدادات الخصوصية أولاً.");
-      return;
+    if (!durationOk) {
+      setKind("error"); setNotice("مدة الفيديو تتجاوز الحد الذي يسمح به حساب TikTok."); return;
+    }
+    if (!consent) {
+      setKind("error"); setNotice("يجب تأكيد الموافقة على نشر هذا الفيديو الآن."); return;
     }
 
-    setUploading(true);
-    setNotice("جارٍ رفع الفيديو إلى TikTok Inbox كمسودة...");
+    setBusy(true);
+    setKind("info");
+    setNotice("جارٍ إرسال الفيديو إلى TikTok للنشر المباشر...");
     try {
-      const response = await fetch("/api/tiktok/upload", {
-        method: "POST",
-        headers: { "Content-Type": "video/mp4" },
-        body: file,
-      });
-      const result = await response.json();
-      if (!response.ok || result.success !== true || result.status !== "uploaded_to_inbox") {
-        throw new Error(result.message || "تعذر تأكيد رفع المسودة.");
+      const form = new FormData();
+      form.set("video", file, file.name);
+      form.set("title", caption);
+      form.set("privacy_level", privacy);
+      form.set("disable_comment", String(disableComments));
+      form.set("disable_duet", String(disableDuet));
+      form.set("disable_stitch", String(disableStitch));
+      form.set("consent", "yes");
+      form.set("request_id", crypto.randomUUID());
+
+      const response = await fetch("/api/tiktok/publish", { method: "POST", body: form });
+      const initial = await response.json();
+      if (!response.ok || initial.success !== true || !initial.publish_id) {
+        throw new Error(initial.message || initial.error || "تعذر بدء النشر.");
       }
-      setNotice("نجح رفع الفيديو إلى TikTok Inbox كمسودة. افتح تطبيق TikTok لمراجعته وإكمال النشر يدوياً.");
+
+      setNotice("تم رفع الفيديو. ننتظر اكتمال المعالجة...");
+      for (let i = 0; i < 20; i += 1) {
+        await wait(3000);
+        const statusResponse = await fetch("/api/tiktok/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ publish_id: initial.publish_id }),
+          cache: "no-store",
+        });
+        const status = await statusResponse.json();
+        if (!statusResponse.ok || status.success !== true) {
+          throw new Error(status.error || "تعذر التحقق من حالة النشر.");
+        }
+        if (status.status === "PUBLISH_COMPLETE") {
+          setKind("success");
+          setNotice("تم نشر الفيديو بنجاح على TikTok.");
+          setConsent(false);
+          setFile(null);
+          setCaption("");
+          return;
+        }
+        if (status.status === "FAILED") {
+          throw new Error("فشل النشر: " + (status.fail_reason || "سبب غير محدد"));
+        }
+      }
+      setKind("info");
+      setNotice("تم إرسال الفيديو وما زالت المعالجة جارية. معرّف النشر: " + initial.publish_id + ". لا تعِد رفعه؛ تحقق من الحالة لاحقاً.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "حدث خطأ أثناء رفع الفيديو.");
+      setKind("error");
+      setNotice(error instanceof Error ? error.message : "حدث خطأ أثناء النشر.");
     } finally {
-      setUploading(false);
+      setBusy(false);
     }
   }
 
@@ -76,107 +152,102 @@ export default function TikTokPublisherPage() {
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <a href="/dashboard" className="text-sm font-bold text-forest hover:underline">← العودة إلى لوحة التحكم</a>
-          <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">رفع المسودات — النشر المباشر غير متاح</span>
+          <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">TikTok Direct Post</span>
         </header>
 
         <section className="mb-8 rounded-3xl bg-[#173d2d] p-6 text-white sm:p-9">
           <p className="text-sm font-bold text-emerald-200">Nasamat Quran Publisher · TikTok</p>
-          <h1 className="mt-3 text-3xl font-black sm:text-4xl">إعداد فيديو للنشر</h1>
+          <h1 className="mt-3 text-3xl font-black sm:text-4xl">النشر المباشر</h1>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-emerald-50/80">
-            اربط حساب TikTok، اختر المقطع القرآني، ثم راجع الوصف والخصوصية وخيارات التفاعل قبل أي إرسال.
+            اختر الفيديو، راجع الحساب والوصف والخصوصية، ثم وافق على نشره الآن. لن يُرسل أي فيديو قبل تأكيدك.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <a href="/api/tiktok/login" className="rounded-xl bg-white px-5 py-3 text-sm font-black text-[#173d2d] transition hover:bg-emerald-50">
-              ربط حساب TikTok
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <a href="/api/tiktok/login" className="rounded-xl bg-white px-5 py-3 text-sm font-black text-[#173d2d] hover:bg-emerald-50">
+              {connected ? "إعادة ربط الحساب وتحديث الصلاحيات" : "ربط حساب TikTok"}
             </a>
-            <span className="inline-flex items-center rounded-xl border border-white/20 px-4 py-3 text-sm text-emerald-50/90">
-              حالة الربط: تحتاج إلى التحقق
-            </span>
+            {creator && (
+              <span className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm text-emerald-50/90">
+                {creator.creator_avatar_url && <img src={creator.creator_avatar_url} alt="" className="h-7 w-7 rounded-full" />}
+                الحساب: @{creator.creator_username || creator.creator_nickname || "TikTok"}
+              </span>
+            )}
           </div>
+          {!connected && <p className="mt-4 text-sm text-amber-100">اربط الحساب ووافق على صلاحية النشر المباشر video.publish.</p>}
         </section>
 
         <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
           <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
             <div>
               <h2 className="text-xl font-black">١. اختيار الفيديو</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">اختر ملف MP4 من جهازك لمعاينته محلياً.</p>
-              <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/50 px-5 py-9 text-center transition hover:bg-emerald-50">
+              <p className="mt-2 text-sm leading-6 text-slate-500">اختر ملف MP4 الذي تريد نشره الآن.</p>
+              <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/50 px-5 py-9 text-center hover:bg-emerald-50">
                 <span className="text-3xl">▧</span>
                 <span className="mt-3 text-sm font-black text-forest">{file ? file.name : "اختر ملف فيديو"}</span>
-                <span className="mt-1 text-xs text-slate-500">MP4 · سيتم رفعه كمسودة بعد تأكيدك</span>
-                <input
-                  type="file"
-                  accept="video/mp4"
-                  className="sr-only"
-                  onChange={(event) => {
-                    setFile(event.target.files?.[0] ?? null);
-                    setReviewed(false);
-                    setNotice("");
-                  }}
-                />
+                <span className="mt-1 text-xs text-slate-500">MP4 · الحد الأقصى 64 MiB</span>
+                <input type="file" accept="video/mp4,.mp4" className="sr-only" disabled={!connected || busy}
+                  onChange={(event) => { setFile(event.target.files?.[0] ?? null); setConsent(false); setNotice(""); }} />
               </label>
-              {file && <p className="mt-2 text-xs text-slate-500">الحجم: {(file.size / (1024 * 1024)).toFixed(2)} MB</p>}
-              {previewUrl && (
-                <video src={previewUrl} controls playsInline className="mt-4 mx-auto max-h-[440px] rounded-2xl bg-black" />
-              )}
+              {file && <p className="mt-2 text-xs text-slate-500">
+                الحجم: {(file.size / (1024 * 1024)).toFixed(2)} MB
+                {duration !== null ? " · المدة: " + duration.toFixed(1) + " ثانية" : ""}
+                {maxDuration ? " · الحد: " + maxDuration + " ثانية" : ""}
+              </p>}
+              {preview && <video src={preview} controls playsInline className="mx-auto mt-4 max-h-[440px] rounded-2xl bg-black" />}
             </div>
 
             <div>
               <h2 className="text-xl font-black">٢. وصف الفيديو</h2>
-              <textarea
-                value={caption}
-                onChange={(event) => setCaption(event.target.value)}
-                maxLength={2200}
-                rows={4}
-                placeholder="اكتب وصف المقطع والوسوم المناسبة..."
-                className="mt-4 w-full rounded-2xl border border-slate-200 p-4 text-sm leading-7 outline-none transition focus:border-forest"
-              />
+              <textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={2200} rows={4}
+                disabled={!connected || busy} placeholder="اكتب وصف المقطع والوسوم المناسبة..."
+                className="mt-4 w-full rounded-2xl border border-slate-200 p-4 text-sm leading-7 outline-none focus:border-forest" />
               <p className="mt-1 text-left text-xs text-slate-400">{caption.length} / 2200</p>
             </div>
           </section>
 
           <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
             <div>
-              <h2 className="text-xl font-black">٣. إعدادات الخصوصية</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">اختر من يمكنه مشاهدة الفيديو. الإعداد الافتراضي خاص.</p>
-              <select
-                value={visibility}
-                onChange={(event) => { setVisibility(event.target.value as Visibility); setReviewed(false); }}
-                className="mt-4 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold outline-none focus:border-forest"
-              >
-                {Object.entries(visibilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <h2 className="text-xl font-black">٣. الخصوصية</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-500">الخيارات التالية مأخوذة مباشرة من حساب TikTok.</p>
+              <select value={privacy} onChange={(event) => { setPrivacy(event.target.value as Visibility); setConsent(false); }}
+                disabled={!connected || busy || privacyOptions.length === 0}
+                className="mt-4 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold">
+                {privacyOptions.map((value) => <option key={value} value={value}>{labels[value]}</option>)}
               </select>
             </div>
 
             <div>
-              <h2 className="text-xl font-black">٤. خيارات التفاعل</h2>
+              <h2 className="text-xl font-black">٤. التفاعل</h2>
               <div className="mt-4 space-y-3">
                 {[
-                  { label: "السماح بالتعليقات", value: allowComments, set: setAllowComments },
-                  { label: "السماح بالـ Duet", value: allowDuet, set: setAllowDuet },
-                  { label: "السماح بالـ Stitch", value: allowStitch, set: setAllowStitch },
+                  { label: "تعطيل التعليقات", value: disableComments, set: setDisableComments, forced: creator?.comment_disabled },
+                  { label: "تعطيل Duet", value: disableDuet, set: setDisableDuet, forced: creator?.duet_disabled },
+                  { label: "تعطيل Stitch", value: disableStitch, set: setDisableStitch, forced: creator?.stitch_disabled },
                 ].map((item) => (
-                  <label key={item.label} className="flex cursor-pointer items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm font-semibold">
-                    {item.label}
-                    <input type="checkbox" checked={item.value} onChange={(event) => { item.set(event.target.checked); setReviewed(false); }} className="h-4 w-4 accent-emerald-700" />
+                  <label key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm font-semibold">
+                    <span>{item.label}{item.forced ? " — مفروض من إعدادات الحساب" : ""}</span>
+                    <input type="checkbox" checked={item.value || Boolean(item.forced)} disabled={!connected || busy || Boolean(item.forced)}
+                      onChange={(event) => { item.set(event.target.checked); setConsent(false); }} className="h-4 w-4 accent-emerald-700" />
                   </label>
                 ))}
               </div>
             </div>
 
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
-              زر الإرسال يرفع الفيديو إلى Inbox كمسودة فقط عبر خادم آمن. لا ينشره علناً ولا يرسل الوصف أو إعدادات التفاعل؛ أكمل مراجعتها داخل TikTok.
+              قبل اجتياز مراجعة TikTok Content Posting API قد تُقيّد المنشورات إلى الوضع الخاص فقط، حتى عند اختيار خصوصية أخرى.
             </div>
 
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm leading-6">
-              <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} className="mt-1 h-4 w-4 accent-emerald-700" />
-              <span>راجعت الفيديو. أوافق على رفعه إلى صندوق TikTok كمسودة لأراجعه وأكمل نشره يدوياً.</span>
+              <input type="checkbox" checked={consent} disabled={!connected || !file || busy}
+                onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-emerald-700" />
+              <span>راجعت الفيديو والوصف وإعدادات النشر أعلاه، وأوافق على إرسال هذا الفيديو الآن ونشره على حساب TikTok المعروض.</span>
             </label>
 
-            <button onClick={uploadDraft} disabled={uploading || !file || !reviewed} className="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-black text-white transition hover:bg-[#12563c] disabled:cursor-not-allowed disabled:opacity-50">
-              {uploading ? "جارٍ الرفع..." : "رفع إلى TikTok Inbox كمسودة"}
+            <button onClick={publishNow} disabled={!canPublish}
+              className="w-full rounded-xl bg-forest px-5 py-3.5 text-sm font-black text-white hover:bg-[#12563c] disabled:cursor-not-allowed disabled:opacity-50">
+              {busy ? "جارٍ النشر..." : "موافقة ونشر الفيديو الآن"}
             </button>
-            {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">{notice}</p>}
+            {notice && <p role="status" className={"rounded-xl px-4 py-3 text-sm leading-6 " +
+              (kind === "success" ? "bg-emerald-50 text-emerald-800" : kind === "error" ? "bg-rose-50 text-rose-800" : "bg-sky-50 text-sky-800")}>{notice}</p>}
           </section>
         </div>
       </div>
