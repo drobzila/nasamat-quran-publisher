@@ -44,6 +44,27 @@ async function getSessionAccount(request, env) {
   return account;
 }
 
+async function handleLogout(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  if (origin !== "https://nasamat-quran-publisher.pages.dev") {
+    return jsonResponse({ success: false, error: "Invalid request origin." }, 403);
+  }
+
+  const sessionToken = getCookie(request, "nasamat_tiktok_session");
+  if (sessionToken && /^[a-f0-9]{64}$/.test(sessionToken)) {
+    await env.TIKTOK_TOKENS.delete("session:" + sessionToken);
+  }
+
+  return new Response(JSON.stringify({ success: true }), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Set-Cookie": "nasamat_tiktok_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
+    },
+  });
+}
+
 async function queryCreatorInfo(accessToken) {
   const result = await fetch(
     "https://open.tiktokapis.com/v2/post/publish/creator_info/query/",
@@ -913,6 +934,10 @@ export default {
       const pendingVideoMatch = url.pathname.match(/^\/api\/tiktok\/pending\/([a-zA-Z0-9_-]{1,100})$/);
       if (request.method === "GET" && pendingVideoMatch) {
         return await handlePendingVideo(request, env, pendingVideoMatch[1]);
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/tiktok/logout") {
+        return await handleLogout(request, env);
       }
 
       if (request.method === "GET" && url.pathname === "/api/tiktok/creator-info") {
