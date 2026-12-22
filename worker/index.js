@@ -595,6 +595,7 @@ async function startLogin(env) {
   const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
   url.searchParams.set("client_key", env.TIKTOK_CLIENT_KEY);
   url.searchParams.set("response_type", "code");
+  url.searchParams.set("disable_auto_auth", "1");
   url.searchParams.set("scope", SCOPES);
   url.searchParams.set("redirect_uri", REDIRECT_URI);
   url.searchParams.set("state", state);
