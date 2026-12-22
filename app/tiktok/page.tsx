@@ -36,6 +36,8 @@ export default function TikTokPublisherPage() {
   const [notice, setNotice] = useState("");
   const [kind, setKind] = useState<"info" | "success" | "error">("info");
   const [duration, setDuration] = useState<number | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +78,36 @@ export default function TikTokPublisherPage() {
   const durationOk = duration === null || maxDuration === undefined || duration <= maxDuration;
   const privacyOptions = creator?.privacy_level_options || [];
   const canPublish = Boolean(connected && file && consent && !busy && durationOk);
+
+
+  async function importLatestVideo() {
+    setImporting(true);
+    setKind("info");
+    setNotice("جارٍ البحث عن أحدث فيديو أرسله نظام الرندر...");
+    try {
+      const listResponse = await fetch("/api/tiktok/pending", { cache: "no-store" });
+      const list = await listResponse.json();
+      if (!listResponse.ok || list.success !== true) throw new Error(list.error || "تعذر تحميل قائمة الفيديوهات.");
+      const videos = Array.isArray(list.videos) ? list.videos : [];
+      setPendingCount(videos.length);
+      if (!videos.length) throw new Error("لا توجد فيديوهات معلّقة حالياً. شغّل Workflow TikTok من مستودع Quran_rendering أولاً.");
+      const latest = videos[0];
+      const videoResponse = await fetch("/api/tiktok/pending/" + encodeURIComponent(latest.id), { cache: "no-store" });
+      if (!videoResponse.ok) throw new Error("تعذر تنزيل الفيديو من مساحة نسمات.");
+      const blob = await videoResponse.blob();
+      const imported = new File([blob], "Quran_TikTok.mp4", { type: "video/mp4" });
+      setFile(imported);
+      setCaption(latest.title || "تلاوة قرآنية جديدة");
+      setConsent(false);
+      setKind("success");
+      setNotice("تم استيراد أحدث فيديو تلقائياً من Quran_rendering. راجعه ثم وافق على النشر.");
+    } catch (error) {
+      setKind("error");
+      setNotice(error instanceof Error ? error.message : "تعذر استيراد الفيديو.");
+    } finally {
+      setImporting(false);
+    }
+  }
 
   async function publishNow() {
     if (!creator || !file) return;
@@ -187,6 +219,11 @@ export default function TikTokPublisherPage() {
                 <input type="file" accept="video/mp4,.mp4" className="sr-only" disabled={!connected || busy}
                   onChange={(event) => { setFile(event.target.files?.[0] ?? null); setConsent(false); setNotice(""); }} />
               </label>
+              <button type="button" onClick={importLatestVideo} disabled={!connected || busy || importing}
+                className="mt-3 w-full rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-black text-forest hover:bg-emerald-100 disabled:opacity-50">
+                {importing ? "جارٍ استيراد الفيديو..." : "استيراد أحدث فيديو من Quran_rendering"}
+              </button>
+              <p className="mt-1 text-xs text-slate-500">الفيديوهات المعلّقة في مساحة نسمات: {pendingCount}</p>
               {file && <p className="mt-2 text-xs text-slate-500">
                 الحجم: {(file.size / (1024 * 1024)).toFixed(2)} MB
                 {duration !== null ? " · المدة: " + duration.toFixed(1) + " ثانية" : ""}
