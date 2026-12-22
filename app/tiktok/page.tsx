@@ -27,7 +27,13 @@ export default function TikTokPublisherPage() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [caption, setCaption] = useState("");
-  const [privacy, setPrivacy] = useState<Visibility>("SELF_ONLY");
+  const [privacy, setPrivacy] = useState<Visibility | "">("");
+  const [allowComments, setAllowComments] = useState(false);
+  const [allowDuet, setAllowDuet] = useState(false);
+  const [allowStitch, setAllowStitch] = useState(false);
+  const [commercialContent, setCommercialContent] = useState(false);
+  const [promotesOwnBrand, setPromotesOwnBrand] = useState(false);
+  const [brandedContent, setBrandedContent] = useState(false);
   const [disableComments, setDisableComments] = useState(false);
   const [disableDuet, setDisableDuet] = useState(false);
   const [disableStitch, setDisableStitch] = useState(false);
@@ -49,11 +55,11 @@ export default function TikTokPublisherPage() {
         if (cancelled) return;
         const info = data.creator as CreatorInfo;
         setCreator(info);
-        const options = info.privacy_level_options || [];
-        if (options.length) setPrivacy(options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0]);
-        setDisableComments(Boolean(info.comment_disabled));
-        setDisableDuet(Boolean(info.duet_disabled));
-        setDisableStitch(Boolean(info.stitch_disabled));
+        // TikTok requires the user to choose privacy and interactions manually.
+        setPrivacy("");
+        setAllowComments(false);
+        setAllowDuet(false);
+        setAllowStitch(false);
       })
       .catch(() => { if (!cancelled) setCreator(null); });
     return () => { cancelled = true; };
@@ -78,7 +84,9 @@ export default function TikTokPublisherPage() {
   const maxDuration = creator?.max_video_post_duration_sec;
   const durationOk = duration === null || maxDuration === undefined || duration <= maxDuration;
   const privacyOptions = creator?.privacy_level_options || [];
-  const canPublish = Boolean(connected && file && consent && !busy && durationOk);
+  const commercialSelectionValid = !commercialContent || promotesOwnBrand || brandedContent;
+  const brandedPrivacyValid = !(commercialContent && brandedContent && privacy === "SELF_ONLY");
+  const canPublish = Boolean(connected && file && consent && privacy && commercialSelectionValid && brandedPrivacyValid && !busy && durationOk);
 
 
   async function logoutTikTok() {
@@ -98,6 +106,10 @@ export default function TikTokPublisherPage() {
       setFile(null);
       setCaption("");
       setConsent(false);
+      setPrivacy("");
+      setCommercialContent(false);
+      setPromotesOwnBrand(false);
+      setBrandedContent(false);
       setPendingCount(0);
       setKind("success");
       setNotice("تم تسجيل الخروج من نسمات. يمكنك ربط حساب TikTok من جديد.");
@@ -149,8 +161,17 @@ export default function TikTokPublisherPage() {
     if (!durationOk) {
       setKind("error"); setNotice("مدة الفيديو تتجاوز الحد الذي يسمح به حساب TikTok."); return;
     }
+    if (!privacy || !privacyOptions.includes(privacy)) {
+      setKind("error"); setNotice("اختر مستوى الخصوصية يدوياً من الخيارات التي يوفرها TikTok."); return;
+    }
+    if (commercialContent && !promotesOwnBrand && !brandedContent) {
+      setKind("error"); setNotice("حدد ما إذا كان المحتوى يروّج لعلامتك أو لعلامة تجارية أخرى."); return;
+    }
+    if (commercialContent && brandedContent && privacy === "SELF_ONLY") {
+      setKind("error"); setNotice("لا يمكن نشر المحتوى ذي الشراكة التجارية بخصوصية «أنا فقط». اختر الأصدقاء أو العام."); return;
+    }
     if (!consent) {
-      setKind("error"); setNotice("يجب تأكيد الموافقة على نشر هذا الفيديو الآن."); return;
+      setKind("error"); setNotice("يجب تأكيد الموافقة على شروط استخدام الموسيقى قبل النشر."); return;
     }
 
     setBusy(true);
@@ -161,9 +182,12 @@ export default function TikTokPublisherPage() {
       form.set("video", file, file.name);
       form.set("title", caption);
       form.set("privacy_level", privacy);
-      form.set("disable_comment", String(disableComments));
-      form.set("disable_duet", String(disableDuet));
-      form.set("disable_stitch", String(disableStitch));
+      form.set("allow_comment", String(allowComments));
+      form.set("allow_duet", String(allowDuet));
+      form.set("allow_stitch", String(allowStitch));
+      form.set("commercial_content", String(commercialContent));
+      form.set("brand_organic_toggle", String(commercialContent && promotesOwnBrand));
+      form.set("brand_content_toggle", String(commercialContent && brandedContent));
       form.set("consent", "yes");
       form.set("request_id", crypto.randomUUID());
 
@@ -280,28 +304,58 @@ export default function TikTokPublisherPage() {
             <div>
               <h2 className="text-xl font-black">٣. الخصوصية</h2>
               <p className="mt-2 text-sm leading-6 text-slate-500">الخيارات التالية مأخوذة مباشرة من حساب TikTok.</p>
-              <select value={privacy} onChange={(event) => { setPrivacy(event.target.value as Visibility); setConsent(false); }}
+              <select value={privacy} onChange={(event) => { setPrivacy(event.target.value as Visibility | ""); setConsent(false); }}
                 disabled={!connected || busy || privacyOptions.length === 0}
                 className="mt-4 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold">
-                {privacyOptions.map((value) => <option key={value} value={value}>{labels[value]}</option>)}
+                <option value="">اختر مستوى الخصوصية يدوياً</option>
+                {privacyOptions.map((value) => <option key={value} value={value}
+                  disabled={commercialContent && brandedContent && value === "SELF_ONLY"}>{labels[value]}</option>)}
               </select>
             </div>
 
             <div>
               <h2 className="text-xl font-black">٤. التفاعل</h2>
+              <p className="mt-2 text-xs leading-6 text-slate-500">فعّل يدوياً ما تسمح به للآخرين. الخيارات التي عطّلها صاحب الحساب في إعداداته ستبقى غير متاحة.</p>
               <div className="mt-4 space-y-3">
                 {[
-                  { label: "تعطيل التعليقات", value: disableComments, set: setDisableComments, forced: creator?.comment_disabled },
-                  { label: "تعطيل Duet", value: disableDuet, set: setDisableDuet, forced: creator?.duet_disabled },
-                  { label: "تعطيل Stitch", value: disableStitch, set: setDisableStitch, forced: creator?.stitch_disabled },
+                  { label: "السماح بالتعليقات", value: allowComments, set: setAllowComments, forced: creator?.comment_disabled },
+                  { label: "السماح بـ Duet", value: allowDuet, set: setAllowDuet, forced: creator?.duet_disabled },
+                  { label: "السماح بـ Stitch", value: allowStitch, set: setAllowStitch, forced: creator?.stitch_disabled },
                 ].map((item) => (
                   <label key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm font-semibold">
-                    <span>{item.label}{item.forced ? " — مفروض من إعدادات الحساب" : ""}</span>
-                    <input type="checkbox" checked={item.value || Boolean(item.forced)} disabled={!connected || busy || Boolean(item.forced)}
+                    <span>{item.label}{item.forced ? " — غير متاح حسب إعدادات الحساب" : ""}</span>
+                    <input type="checkbox" checked={item.value} disabled={!connected || busy || Boolean(item.forced)}
                       onChange={(event) => { item.set(event.target.checked); setConsent(false); }} className="h-4 w-4 accent-emerald-700" />
                   </label>
                 ))}
               </div>
+            </div>
+
+            <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
+              <h2 className="text-lg font-black">٥. الإفصاح عن المحتوى التجاري</h2>
+              <label className="flex items-start gap-3 text-sm leading-6">
+                <input type="checkbox" checked={commercialContent} disabled={!connected || busy}
+                  onChange={(event) => { setCommercialContent(event.target.checked); setPromotesOwnBrand(false); setBrandedContent(false); setConsent(false); }}
+                  className="mt-1 h-4 w-4 accent-emerald-700" />
+                <span>هذا المحتوى يروّج لعلامة تجارية أو منتج أو خدمة (بما في ذلك نشاطي التجاري).</span>
+              </label>
+              {commercialContent && <>
+                <label className="flex items-start gap-3 text-sm leading-6">
+                  <input type="checkbox" checked={promotesOwnBrand} disabled={!connected || busy}
+                    onChange={(event) => { setPromotesOwnBrand(event.target.checked); setConsent(false); }}
+                    className="mt-1 h-4 w-4 accent-emerald-700" />
+                  <span>علامتي التجارية / نشاطي الخاص</span>
+                </label>
+                <label className="flex items-start gap-3 text-sm leading-6">
+                  <input type="checkbox" checked={brandedContent} disabled={!connected || busy}
+                    onChange={(event) => { setBrandedContent(event.target.checked); setConsent(false); }}
+                    className="mt-1 h-4 w-4 accent-emerald-700" />
+                  <span>محتوى بعلامة تجارية لطرف ثالث أو شراكة مدفوعة</span>
+                </label>
+                {promotesOwnBrand && <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900">سيُصنّف الفيديو على أنه «محتوى ترويجي».</p>}
+                {brandedContent && <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900">سيُصنّف الفيديو على أنه «شراكة مدفوعة». لا يمكن اختيار خصوصية «أنا فقط» لهذا النوع.</p>}
+                {!promotesOwnBrand && !brandedContent && <p className="text-xs text-rose-700">اختر نوع الترويج للمتابعة، أو أوقف الإفصاح إذا لم يكن المحتوى تجارياً.</p>}
+              </>}
             </div>
 
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
@@ -311,7 +365,7 @@ export default function TikTokPublisherPage() {
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm leading-6">
               <input type="checkbox" checked={consent} disabled={!connected || !file || busy}
                 onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-emerald-700" />
-              <span>راجعت الفيديو والوصف وإعدادات النشر أعلاه، وأوافق على إرسال هذا الفيديو الآن ونشره على حساب TikTok المعروض.</span>
+              <span>راجعت الفيديو والوصف وإعدادات النشر أعلاه، وأوافق على إرسال هذا الفيديو الآن. By posting, you agree to TikTok's {brandedContent ? "Branded Content Policy and Music Usage Confirmation" : "Music Usage Confirmation"}.</span>
             </label>
 
             <button onClick={publishNow} disabled={!canPublish}
