@@ -290,7 +290,7 @@ export default function TikTokPublisherPage() {
 
             <div>
               <h2 className="text-xl font-black">٢. وصف الفيديو</h2>
-              <textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={2200} rows={4}
+              <textarea value={caption} onChange={(event) => { setCaption(event.target.value); setConsent(false); }} maxLength={2200} rows={4}
                 disabled={!connected || busy} placeholder="اكتب وصف المقطع والوسوم المناسبة..."
                 className="mt-4 w-full rounded-2xl border border-slate-200 p-4 text-sm leading-7 outline-none focus:border-forest" />
               <p className="mt-1 text-left text-xs text-slate-400">{caption.length} / 2200</p>
