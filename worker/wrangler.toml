@@ -1,0 +1,7 @@
+name = "calm-rice-36cb"
+main = "index.js"
+compatibility_date = "2026-12-22"
+
+[[kv_namespaces]]
+binding = "TIKTOK_TOKENS"
+id = "d9b38b80471f4c8cb60028dfbafc1eeb"
