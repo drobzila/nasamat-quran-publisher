@@ -35,6 +35,11 @@ export async function proxyStudio(context, targetPath, allowedMethods) {
   target.pathname = targetPath;
   target.search = "";
 
+  const contentLength = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > 32 * 1024) {
+    return jsonError("حجم الطلب أكبر من الحد المسموح.", 413);
+  }
+
   const init = {
     method: request.method,
     headers: new Headers(request.headers),
@@ -42,7 +47,9 @@ export async function proxyStudio(context, targetPath, allowedMethods) {
   };
 
   if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = request.body;
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 32 * 1024) return jsonError("حجم الطلب أكبر من الحد المسموح.", 413);
+    init.body = body;
   }
 
   try {
