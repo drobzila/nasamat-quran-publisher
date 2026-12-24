@@ -1,59 +1,65 @@
-# Nasamat Studio — Architecture
+# Nasamat Studio — Architecture (verified integration baseline)
 
-## Product decision
+## Product contract
 
-Nasamat Studio is a completely free, multi-user creator platform. Every creator generates their own personalized Quran videos; there is no shared-feed-only model and no paid subscription tier in the product plan.
+Nasamat Studio is a free creator workspace. Each creator configures and generates their own Quran videos, reviews them, and manages the social accounts they have explicitly connected. No paid tiers are planned.
 
-The existing `drobzila/nasamat-quran-publisher` repository is the product application. Keep `drobzila/quran-app` untouched. Reuse the proven rendering logic from `drobzila/Quran_rendering` as an isolated rendering engine rather than copying its publishing workflows or credentials into the web application.
+## Repository and service ownership
 
-## System boundaries
+| Component | Responsibility | Integration rule |
+|---|---|---|
+| `drobzila/nasamat-quran-publisher` | Main Studio web application, Arabic RTL UI, current TikTok Pages routes and TikTok OAuth Worker source | This is the product repository. Keep the existing TikTok OAuth path and bindings intact. |
+| `drobzila/telegram_bot` | Existing Telegram registration, PostgreSQL user records, YouTube OAuth/token refresh, manual YouTube uploads, and the current renderer-to-YouTube flow | Treat as a legacy execution service, not a public web API. Its identity is currently Telegram-based. Do not expose it to browser requests. |
+| `drobzila/quran-app` | Separate account/session and API implementation with its own data store and provider integrations | Do not assume its users are the same people as Telegram users. Do not create a second identity or copy accounts until a verified identity-link design exists. |
+| `drobzila/Quran_rendering` | Quran video rendering engine | Reuse through a documented server-to-server job contract. Do not run Manim/FFmpeg inside a web request. |
+| Cloudflare TikTok Worker `calm-rice-36cb` | Existing TikTok OAuth/token and video workflow, with its existing KV/R2 resources | Preserve its service name, secrets, KV/R2 bindings, routes, and current authorization behavior. Changes require a separate review and end-to-end test. |
 
-- **Web application:** Next.js App Router, TypeScript, Arabic RTL. Cloudflare Pages hosts the public UI.
-- **Application API:** Cloudflare Pages Functions / Workers. All authorization, database access, OAuth callbacks, and job creation happen server-side.
-- **Identity:** managed authentication provider (initially Supabase Auth, free tier) with verified identity. The database stores the provider subject, never passwords.
-- **Database:** Cloudflare D1 for workspaces, membership, assets, generation jobs, social connections, and publishing jobs.
-- **Media:** Cloudflare R2 for generated videos, thumbnails, and uploaded user assets. Store object keys in D1; use short-lived signed access or authenticated download endpoints.
-- **Rendering:** a separate Python rendering worker based on `Quran_rendering`. It consumes queued generation tasks and writes completed media to R2. Do not run Manim/FFmpeg inside a request handler or a Cloudflare Worker.
-- **Queue and scheduling:** Cloudflare Queues for generation and publishing tasks; a scheduled Worker dispatches due publishing jobs. Retries must be idempotent.
-- **Social integrations:** provider-specific server-side adapters. OAuth state is one-time, short-lived, and bound to the initiating user/workspace. Tokens are encrypted at rest and never returned to the browser.
-- **Notifications:** optional Telegram/email notifications, configured per creator.
+## Important verified boundaries
 
-## Free-first operating model
+- The Telegram bot has working code paths for Telegram registration, YouTube OAuth, token refresh, channel verification, manual upload, and render-then-upload.
+- The bot's current sync handler explicitly says scheduled publishing is not implemented. A settings table and an upload queue table do not constitute a running scheduler.
+- The Telegram bot's YouTube OAuth includes upload permission. The separate `quran-app` YouTube OAuth path previously inspected requests read-only access; do not use it for uploads without a deliberate scope and approval change.
+- The Telegram bot uses PostgreSQL. The `quran-app` Worker uses its own D1 binding. They are separate stores today.
+- The current Studio dashboard is a prototype; its local/demo state is not authenticated or persistent.
+- TikTok OAuth routes already exist in this repository and must not be overwritten while building general Studio functionality.
+- The D1 migrations in this repository are proposed schema artifacts only. Their existence does not prove a D1 database was created, bound, or migrated. Do not apply them or create Supabase/D1 resources as part of routine code changes.
 
-The product has no paid plans. Protect shared free infrastructure with transparent fair-use controls: maximum concurrent jobs, per-user daily generation limits, file-size/duration limits, queue backpressure, and retention policies. Limits must be configurable and visible; never silently delete a creator's only copy.
+## Target architecture — incremental, not a rewrite
 
-## Main workflow
+1. **Studio UI:** keep Next.js/React/TypeScript and the current Cloudflare deployment.
+2. **Server-side API boundary:** add authenticated API routes only after choosing the authoritative identity/session service and proving its production configuration. Browser code must never receive provider secrets or refresh tokens.
+3. **Identity bridge:** design an explicit, one-time account-link flow between a Studio identity and an existing Telegram bot account. Verify control of both identities, store only the resulting mapping, support unlink/revoke, and audit changes. Never link accounts by matching usernames, email strings, or client-supplied Telegram IDs.
+4. **YouTube execution:** initially delegate to a narrowly scoped server-to-server adapter around the existing bot capabilities. Do not expose the bot's Telegram-only handlers as a public API. The adapter must authorize the mapped owner on every operation.
+5. **Rendering:** reuse `Quran_rendering` behind a job contract with job IDs, status, cancellation/timeout policy, output validation, and private media storage. Keep rendering separate from the request lifecycle.
+6. **TikTok:** preserve the existing OAuth Worker and only expose its supported operations through authenticated Studio server routes. Keep upload/draft/review distinct from public posting; platform approval and granted scopes govern what can be enabled.
+7. **Meta and other platforms:** add only after confirming the current app permissions, token ownership, upload requirements, and end-to-end behavior. Do not infer support from UI labels or old credentials.
 
-1. Authenticate the creator and resolve their active workspace.
-2. Validate the Quran source, reciter, verse range, visual preset, and output profile.
-3. Create a `generation_jobs` row and enqueue a job with an opaque job ID.
-4. The renderer claims the job, renders to a temporary path, validates audio/video streams, and uploads the result to R2.
-5. The renderer updates the job and creates a `media_assets` row. The UI polls or subscribes to job status.
-6. The creator reviews the video and platform-specific caption metadata.
-7. A publishing job is created for each selected connected account and scheduled time.
-8. The publisher checks authorization and platform constraints, submits the media, and records the provider response. A job is marked published only after provider confirmation.
+## Data ownership and tenancy
 
-## Tenant isolation and security
+- Do not create a new identity database until the existing identity stores and deployed bindings are reconciled.
+- Keep each provider's credentials in its current secure server-side store during the transition. Never copy tokens into the browser or a new database as a shortcut.
+- Every new Studio API request must derive the signed-in user from a verified server-side session, then authorize the requested resource against that user.
+- A Telegram ID, workspace ID, media ID, or social account ID supplied by the browser is not proof of ownership.
+- Before multi-user release, add tests proving that one user cannot read, modify, publish, or unlink another user's resources.
+- Retain audit events for account linking, provider authorization, publishing, deletion, and administrative actions.
+- Do not run the existing D1 migrations until a concrete decision identifies which service owns Studio data and how it relates to existing PostgreSQL/D1 data.
 
-- Every user-owned row carries a `workspace_id`; every request must verify active membership before reading or writing it.
-- Use D1 foreign keys and composite unique keys to prevent cross-workspace references.
-- Never trust a workspace ID, media ID, or social-account ID supplied by the browser without checking membership.
-- Keep OAuth client secrets and encryption keys in Worker secrets, not D1, source control, or `NEXT_PUBLIC_*` variables.
-- Encrypt provider access/refresh tokens with authenticated encryption; include key versioning for rotation.
-- Use CSRF protection, secure HTTP-only cookies, strict origin checks, rate limits, and audit logs for account and publishing actions.
-- Keep platform support disabled until the specific app has the required product approval/scopes and end-to-end tests.
-- Validate Quran text and hadith metadata against trusted sources; preserve surah/ayah references and attribution in generated assets.
+## Delivery sequence
 
-## Initial release sequence
+1. Reconcile deployed services, bindings, schemas, and current auth ownership (read-only audit).
+2. Choose one authoritative Studio session and implement the verified identity-link flow.
+3. Add a server-only adapter for the existing YouTube/render workflow, with ownership checks and contract tests.
+4. Persist generated media and jobs using the selected existing storage/database boundary; do not duplicate data stores.
+5. Complete the existing TikTok flow's account ownership, upload/draft, and status checks without changing its OAuth foundation.
+6. Add Meta only after permissions and end-to-end tests are verified.
+7. Build durable scheduling only after media persistence, job idempotency, retries, and a continuously running scheduler are available.
 
-1. D1 schema and migration (this commit).
-2. Authentication and workspace membership, then enforce isolation in every API.
-3. Upload and media library backed by R2.
-4. Generation API + queue contract + Python renderer adapter.
-5. OAuth connections and secure token lifecycle, one platform at a time.
-6. Publishing queue, scheduler, retries, and per-platform result tracking.
-7. Operational dashboards, fair-use limits, accessibility, and security tests.
+## Security and release rules
 
-## Important deployment note
-
-The current Pages site is a static UI prototype. Adding D1/R2 bindings and server-side Functions changes deployment requirements. Do not switch the existing Cloudflare Pages build to a different framework or replace the TikTok OAuth Worker as part of this foundational step. The existing TikTok Worker and its bindings remain separate and must not be overwritten.
+- Never place secrets in source control, client bundles, `NEXT_PUBLIC_*`, or logs.
+- Use one-time, expiring OAuth state bound to the initiating signed-in user.
+- Use secure, HTTP-only, SameSite cookies and CSRF/origin protections for state-changing web requests.
+- Provider tokens remain server-side and encrypted at rest by the owning service.
+- Apply rate limits, bounded file sizes, content validation, and idempotency keys.
+- A job is marked published only after the platform confirms success.
+- Do not claim an integration is live until authorization, upload, status confirmation, revocation, and cross-user isolation pass end-to-end tests.
