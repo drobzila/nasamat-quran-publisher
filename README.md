@@ -47,7 +47,7 @@ Copy `.env.example` to `.env.local` when backend services are introduced. Never 
 
 ## Roadmap
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for milestones and release requirements.
+See [docs/ROADMAP.md](docs/ROADMAP.md) for milestones and release requirements. For the verified Phase 1 setup boundary and required Cloudflare/Supabase steps, see [docs/PHASE1_RUNBOOK_AR.md](docs/PHASE1_RUNBOOK_AR.md).
 
 ## Deploy the static prototype to Cloudflare Pages
 
