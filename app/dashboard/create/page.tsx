@@ -1,0 +1,247 @@
+"use client";
+
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+
+type Catalog = {
+  surahs: { number: number; name: string; english_name: string; ayah_count: number }[];
+  reciters: { id: string; name: string }[];
+  styles: { id: string; name: string }[];
+  motifs: string[];
+  max_ayahs_per_video: number;
+};
+type RenderJob = {
+  id: string;
+  status: "queued" | "rendering" | "uploading" | "ready" | "failed" | "cancelled";
+  progress: number;
+  options: { surah: number; ayah_start: number; ayah_end: number };
+  output_asset_id?: string | null;
+  error_message?: string | null;
+};
+type MediaAsset = {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+};
+
+const styleNames: Record<string, string> = {
+  green: "زمردي", midnight: "ليلي", royal: "ملكي", ocean: "فيروزي",
+  sand: "صحراوي", slate: "رصين", burgundy: "عنابي", ivory: "عاجي",
+  obsidian: "فضي", plum: "بنفسجي هادئ",
+};
+const motifNames: Record<string, string> = {
+  rosette: "وردة هندسية", eight_point_star: "نجمة ثمانية",
+  nested_medallion: "زخرفة دائرية", diamond_lattice: "شبكة هندسية",
+  flower: "زهرة", archwork: "أقواس",
+};
+const statusNames: Record<RenderJob["status"], string> = {
+  queued: "في قائمة الانتظار", rendering: "جارٍ إنشاء الفيديو",
+  uploading: "جارٍ حفظ الفيديو في مكتبتك", ready: "اكتمل الفيديو",
+  failed: "تعذر إنشاء الفيديو", cancelled: "أُلغيت المهمة",
+};
+
+export default function CreateVideoPage() {
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [surah, setSurah] = useState(1);
+  const [ayahStart, setAyahStart] = useState(1);
+  const [ayahEnd, setAyahEnd] = useState(1);
+  const [reciter, setReciter] = useState("ar.husary");
+  const [style, setStyle] = useState("midnight");
+  const [motif, setMotif] = useState("archwork");
+  const [job, setJob] = useState<RenderJob | null>(null);
+  const [asset, setAsset] = useState<MediaAsset | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const account = await fetch("/api/studio/auth/me", { credentials: "same-origin", cache: "no-store" });
+        if (account.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        if (!account.ok) throw new Error("تعذر التحقق من جلسة Studio.");
+        const response = await fetch("/api/studio/catalog", { credentials: "same-origin", cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "تعذر تحميل خيارات محرك القرآن.");
+        if (active) {
+          setCatalog(payload);
+          if (payload.reciters?.[0]) setReciter(payload.reciters[0].id);
+          if (payload.styles?.some((item: { id: string }) => item.id === "midnight")) setStyle("midnight");
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "حدث خطأ أثناء تحميل الاستوديو.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  const selectedSurah = useMemo(
+    () => catalog?.surahs.find((item) => item.number === surah),
+    [catalog, surah],
+  );
+
+  useEffect(() => {
+    if (!selectedSurah) return;
+    if (ayahStart > selectedSurah.ayah_count) setAyahStart(selectedSurah.ayah_count);
+    if (ayahEnd > selectedSurah.ayah_count) setAyahEnd(selectedSurah.ayah_count);
+  }, [selectedSurah, ayahStart, ayahEnd]);
+
+  useEffect(() => {
+    if (!job || ["ready", "failed", "cancelled"].includes(job.status)) return;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await fetch("/api/studio/render-jobs/" + encodeURIComponent(job.id), {
+          credentials: "same-origin", cache: "no-store",
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "تعذر تحديث حالة المهمة.");
+        if (!active) return;
+        setJob(payload.job);
+        if (payload.asset) setAsset(payload.asset);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "تعذر الاتصال بخدمة الرندر.");
+      }
+    }, 3500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [job?.id, job?.status]);
+
+  async function createVideo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setAsset(null);
+    if (!catalog || !selectedSurah) return;
+    if (ayahEnd < ayahStart || ayahEnd - ayahStart + 1 > catalog.max_ayahs_per_video) {
+      setError("اختر نطاقاً من آية واحدة إلى خمس آيات متتابعة.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/studio/render-jobs", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          surah, ayah_start: ayahStart, ayah_end: ayahEnd,
+          reciter, style, motif, aspect_ratio: "9:16",
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok && !payload.job) throw new Error(payload.error || "تعذر بدء إنشاء الفيديو.");
+      setJob(payload.job);
+      if (payload.job?.status === "failed") setError(payload.job.error_message || "تعذر بدء محرك الرندر.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "حدث خطأ أثناء إرسال طلب الإنشاء.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loading) {
+    return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] p-6"><p className="rounded-2xl bg-white px-6 py-5 text-sm font-bold text-slate-600">جارٍ تجهيز استوديو الفيديو...</p></main>;
+  }
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-[#f6f8f5] px-4 py-8 text-slate-900 sm:px-8">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <a href="/dashboard" className="text-sm font-bold text-emerald-800">← العودة إلى لوحة التحكم</a>
+            <p className="mt-4 text-xs font-bold text-emerald-800">نسمات ستوديو · محرك القرآن</p>
+            <h1 className="mt-2 text-3xl font-black">إنشاء فيديو قرآني</h1>
+            <p className="mt-2 text-sm leading-7 text-slate-500">اختر الآيات والقارئ والتصميم. سيُنشأ الفيديو في خدمة الرندر المستقلة ثم يُحفظ تلقائياً في مكتبتك الخاصة.</p>
+          </div>
+          <span className="rounded-full border border-emerald-100 bg-white px-4 py-2 text-xs font-bold text-emerald-800">عمودي 1080 × 1920</span>
+        </header>
+
+        {error && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">{error}</div>}
+
+        {!catalog ? (
+          <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm leading-7 text-amber-900">
+            لم يتمكن الاستوديو من الوصول إلى محرك الفيديو. يلزم إعداد عنوان خدمة الرندر ومفتاحها وربط مخزن الوسائط في خدمة الحسابات.
+          </section>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]">
+            <form onSubmit={createVideo} className="space-y-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
+              <section>
+                <h2 className="text-lg font-black">١. اختيار الآيات</h2>
+                <p className="mt-1 text-xs leading-6 text-slate-400">يمكنك اختيار آية واحدة أو خمس آيات متتابعة من السورة نفسها.</p>
+                <label className="mt-5 block text-sm font-bold">السورة</label>
+                <select value={surah} onChange={(event) => { setSurah(Number(event.target.value)); setAyahStart(1); setAyahEnd(1); }} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                  {catalog.surahs.map((item) => <option key={item.number} value={item.number}>{item.number}. {item.name} — {item.ayah_count} آية</option>)}
+                </select>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  <div><label className="block text-sm font-bold">من الآية</label><input type="number" min={1} max={selectedSurah?.ayah_count || 1} value={ayahStart} onChange={(event) => setAyahStart(Number(event.target.value))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm" /></div>
+                  <div><label className="block text-sm font-bold">إلى الآية</label><input type="number" min={ayahStart} max={selectedSurah?.ayah_count || 1} value={ayahEnd} onChange={(event) => setAyahEnd(Number(event.target.value))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm" /></div>
+                </div>
+                <p className="mt-2 text-xs text-slate-400">عدد الآيات المختارة: {Math.max(0, ayahEnd - ayahStart + 1)} / {catalog.max_ayahs_per_video}</p>
+              </section>
+
+              <div className="border-t border-slate-100 pt-5">
+                <h2 className="text-lg font-black">٢. اختيار التلاوة</h2>
+                <label className="mt-4 block text-sm font-bold">القارئ</label>
+                <select value={reciter} onChange={(event) => setReciter(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                  {catalog.reciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </div>
+
+              <div className="border-t border-slate-100 pt-5">
+                <h2 className="text-lg font-black">٣. التصميم</h2>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div><label className="block text-sm font-bold">النمط البصري</label><select value={style} onChange={(event) => setStyle(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">{catalog.styles.map((item) => <option key={item.id} value={item.id}>{styleNames[item.id] || item.name}</option>)}</select></div>
+                  <div><label className="block text-sm font-bold">الزخرفة</label><select value={motif} onChange={(event) => setMotif(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">{catalog.motifs.map((item) => <option key={item} value={item}>{motifNames[item] || item}</option>)}</select></div>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#f2f7f3] p-4 text-xs leading-6 text-slate-600">
+                النص القرآني يُقرأ من بيانات محرك Quran_rendering، والصوت يُحمّل للقارئ المحدد لكل آية. لا يتم نشر الفيديو تلقائياً.
+              </div>
+              <button disabled={submitting || Boolean(job && !["ready", "failed", "cancelled"].includes(job.status))} className="w-full rounded-xl bg-emerald-800 px-5 py-4 text-sm font-black text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50">
+                {submitting ? "جارٍ إرسال الطلب..." : job && !["ready", "failed", "cancelled"].includes(job.status) ? "المهمة قيد التنفيذ..." : "إنشاء الفيديو وحفظه في المكتبة"}
+              </button>
+            </form>
+
+            <aside className="space-y-5">
+              <section className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
+                <h2 className="font-black">معاينة حالة الإنشاء</h2>
+                {!job ? (
+                  <div className="mt-5 rounded-2xl bg-slate-50 p-8 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-2xl text-emerald-800">▶</div><p className="mt-4 text-sm font-bold">لم تبدأ أي مهمة بعد</p><p className="mt-2 text-xs leading-6 text-slate-400">بعد إرسال الطلب ستظهر هنا حالة الرندر والتقدم.</p></div>
+                ) : (
+                  <div className="mt-5">
+                    <div className="flex items-center justify-between gap-3"><span className="text-sm font-bold">{statusNames[job.status]}</span><span className="text-sm font-black tabular-nums">{job.progress}%</span></div>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-700 transition-all" style={{ width: job.progress + "%" }} /></div>
+                    <p className="mt-3 break-all text-[10px] text-slate-400">معرّف المهمة: {job.id}</p>
+                    {job.status === "failed" && <p className="mt-3 rounded-xl bg-red-50 p-3 text-xs leading-6 text-red-700">{job.error_message || "تعذر إنشاء الفيديو."}</p>}
+                    {job.status === "ready" && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-800">اكتمل الفيديو وحُفظ في مكتبتك الخاصة.</p>}
+                  </div>
+                )}
+              </section>
+
+              {asset && <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+                <h2 className="font-black">معاينة الفيديو</h2>
+                <video key={asset.id} controls playsInline preload="metadata" className="mt-4 aspect-[9/16] max-h-[560px] w-full rounded-2xl bg-black" src={"/api/studio/media/" + encodeURIComponent(asset.id) + "/download"} />
+                <p className="mt-3 break-words text-sm font-bold">{asset.filename}</p>
+                <p className="mt-1 text-xs text-slate-400">{(asset.size_bytes / (1024 * 1024)).toFixed(1)} MB · {asset.width || 1080}×{asset.height || 1920}</p>
+                <a href={"/api/studio/media/" + encodeURIComponent(asset.id) + "/download"} download className="mt-4 block rounded-xl border border-emerald-800/20 px-4 py-3 text-center text-sm font-bold text-emerald-800">تنزيل الفيديو</a>
+                <a href="/dashboard" className="mt-2 block rounded-xl bg-emerald-800 px-4 py-3 text-center text-sm font-bold text-white">العودة إلى المكتبة</a>
+              </section>}
+            </aside>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
