@@ -36,13 +36,6 @@ BEGIN
   SELECT RAISE(ABORT, 'owner role must match workspaces.owner_user_id');
 END;
 
-CREATE TRIGGER IF NOT EXISTS trg_prevent_owner_membership_delete
-BEFORE DELETE ON workspace_members
-WHEN OLD.role = 'owner'
-BEGIN
-  SELECT RAISE(ABORT, 'workspace owner membership cannot be deleted');
-END;
-
 CREATE TRIGGER IF NOT EXISTS trg_prevent_owner_role_downgrade
 BEFORE UPDATE OF role ON workspace_members
 WHEN OLD.role = 'owner' AND NEW.role <> 'owner'
