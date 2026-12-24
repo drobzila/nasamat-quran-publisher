@@ -1,66 +1,60 @@
-# Nasamat Quran Publisher
+# Nasamat Studio
 
-A multi-platform publishing and content management platform for Quran creators.
+منصة مجانية لصنّاع المحتوى القرآني لإنشاء فيديوهات مخصصة، مراجعتها، وإدارة الحسابات الاجتماعية المتصلة من مساحة عمل واحدة.
 
-منصة لإدارة محتوى قنوات القرآن الكريم وتجهيز المنشورات وجدولتها عبر منصات التواصل الاجتماعي.
+## المستودع الرئيسي
 
-## Initial technology
+هذا المستودع هو تطبيق **Nasamat Studio**: واجهة Next.js عربية RTL، ولوحة التحكم، ومسارات Pages الحالية لتكامل TikTok.
 
-- Next.js App Router
-- React + TypeScript
-- Tailwind CSS
-- Supabase (planned for authentication and database)
-- Cloudflare Workers (planned for secure integration endpoints where appropriate)
+## الوضع الحالي
 
-## Current status
+المشروع في مرحلة بناء الأساس والتكامل:
 
-**UI prototype stage.** The repository contains an Arabic RTL landing page and an interactive dashboard prototype with overview, media library, publishing calendar, social account screens, analytics, and settings.
+- الصفحة الرئيسية ولوحة التحكم موجودتان، لكن بيانات لوحة التحكم ما زالت تجريبية.
+- مسارات TikTok الحالية موجودة في `functions/api/tiktok`، ويجب الحفاظ عليها وعلى Worker `calm-rice-36cb` وموارده المرتبطة.
+- مستودع `drobzila/telegram_bot` يحتوي نظام Telegram الحالي وPostgreSQL وYouTube OAuth بصلاحية الرفع ورفع الفيديو والرندر ثم الرفع.
+- مستودع `drobzila/quran-app` يحتوي خدمة حسابات/جلسات وواجهات API مستقلة؛ لا يوجد ربط هوية تلقائي بينها وبين مستخدمي Telegram.
+- محرك الرندر موجود في `drobzila/Quran_rendering`.
+- الجدولة الدائمة للنشر غير مكتملة حالياً، ولا تُعد جداول الإعدادات والطابور وحدها دليلاً على تشغيلها.
 
-The dashboard currently uses sample data and browser-local state only. Authentication, database persistence, real media uploads, OAuth, and publishing integrations are not implemented yet.
+**لم تكتمل بعد:** هوية Studio الموحدة، ربط الحسابات بأمان، واجهات Studio الخلفية المحمية، مكتبة الوسائط الدائمة، وجدولة النشر الموثوقة.
 
-TikTok publishing depends on the permissions and approval granted to the developer application. The same principle applies to every connected platform.
+## مبادئ التطوير
 
-## Run locally
+- الخدمة مجانية بالكامل؛ لا توجد خطط مدفوعة.
+- كل مستخدم ينشئ محتواه وفق اختياراته الخاصة.
+- لا ننشئ قاعدة بيانات أو مزود مصادقة جديداً قبل مراجعة الخدمات الحالية وملكية بياناتها.
+- لا نكشف Telegram IDs أو رموز OAuth أو أسرار المنصات للمتصفح.
+- لا نربط حسابين اعتماداً على اسم المستخدم أو البريد فقط؛ يلزم إثبات السيطرة على الهويتين.
+- لا نغيّر TikTok Worker أو أسراره أو KV/R2 bindings ضمن تغييرات Studio العامة.
+- لا نعلن دعم منصة أو جدولة قبل اختبارات end-to-end وتأكيد المنصة للنتيجة.
 
-Requirements: Node.js and Git.
+## التشغيل المحلي
 
-PowerShell on Windows:
+يتطلب Node.js وGit.
+
 ```powershell
 npm.cmd install
 npm.cmd run dev
 ```
 
-Then open http://localhost:3000 for the landing page or http://localhost:3000/dashboard for the dashboard preview.
+ثم افتح `http://localhost:3000`.
 
-## Environment variables
+## الاختبارات
 
-Copy `.env.example` to `.env.local` when backend services are introduced. Never commit real credentials or expose private secrets through `NEXT_PUBLIC_` variables.
+```powershell
+npm.cmd run typecheck
+npm.cmd run build
+```
 
-## Development principles
+## الوثائق
 
-- Never expose client secrets, access tokens, or refresh tokens in browser code, logs, or source control.
-- Store credentials only in a secure server-side secret store.
-- Request the minimum platform permissions needed.
-- Respect each platform's API policies, review requirements, rate limits, and user consent.
-- Do not claim a post is published until the platform confirms it.
-- Keep each creator's data isolated from other accounts.
+- [المعمارية وحدود الخدمات](docs/ARCHITECTURE.md)
+- [خريطة التكامل الحالية](docs/INTEGRATION_BASELINE_AR.md)
+- [خارطة الطريق](docs/ROADMAP.md)
+- [دليل التكامل والتحقق](docs/PHASE1_RUNBOOK_AR.md)
+- [الخطة الرئيسية](docs/MASTER_PLAN_AR.md)
 
-## Roadmap
+## النشر
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for milestones and release requirements. For the verified Phase 1 setup boundary and required Cloudflare/Supabase steps, see [docs/PHASE1_RUNBOOK_AR.md](docs/PHASE1_RUNBOOK_AR.md).
-
-## Deploy the static prototype to Cloudflare Pages
-
-The current prototype uses Next.js static export so the public landing page, dashboard preview, Terms page, and Privacy page can be hosted on Cloudflare Pages without a paid server.
-
-In Cloudflare Pages, connect this GitHub repository and use:
-
-- Production branch: `main`
-- Framework preset: `Next.js (Static HTML Export)` (or `None` if that preset is unavailable)
-- Build command: `npm run build`
-- Build output directory: `out`
-- Root directory: `/`
-
-After the first successful deployment, use the assigned `*.pages.dev` address as the temporary public website URL. Verify that `/terms/` and `/privacy/` both load before submitting them to any platform review.
-
-This static deployment is suitable for the current UI and legal-page draft only. It does not provide authentication, database storage, OAuth callbacks, secure token storage, media uploads, or background publishing. Those require a server-side architecture and must be implemented before claiming those capabilities.
+يجب أن تبقى إعدادات Cloudflare Pages وService Binding الحالية كما هي أثناء تطوير الواجهة. لا تنفذ migrations المقترحة في مجلد `migrations` ولا تنشئ موارد جديدة حتى تُحسم ملكية الهوية والبيانات في المعمارية المعتمدة.
