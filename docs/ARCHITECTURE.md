@@ -1,65 +1,76 @@
-# Nasamat Studio — Architecture (verified integration baseline)
+# Nasamat Studio — المعمارية المعتمدة
 
-## Product contract
+## مبدأ المنتج
 
-Nasamat Studio is a free creator workspace. Each creator configures and generates their own Quran videos, reviews them, and manages the social accounts they have explicitly connected. No paid tiers are planned.
+Nasamat Studio منصة مجانية لإدارة تجربة صانع المحتوى القرآني. هي نقطة تنسيق وواجهة موحدة للمستخدم، وليست بديلاً عن الخدمات المتخصصة ولا تنفذ كل الأعمال داخل صفحة الويب. لكل خدمة حدود واضحة وواجهات خادم-إلى-خادم، ويظل المستخدم قادراً على استعمال Studio دون امتلاك حساب Telegram.
 
-## Repository and service ownership
+## توزيع المسؤوليات
 
-| Component | Responsibility | Integration rule |
+| المكوّن | المسؤولية | ما لا ينبغي أن يفعله |
 |---|---|---|
-| `drobzila/nasamat-quran-publisher` | Main Studio web application, Arabic RTL UI, current TikTok Pages routes and TikTok OAuth Worker source | This is the product repository. Keep the existing TikTok OAuth path and bindings intact. |
-| `drobzila/telegram_bot` | Existing Telegram registration, PostgreSQL user records, YouTube OAuth/token refresh, manual YouTube uploads, and the current renderer-to-YouTube flow | Treat as a legacy execution service, not a public web API. Its identity is currently Telegram-based. Do not expose it to browser requests. |
-| `drobzila/quran-app` / Worker `nasamat-quran-stats` | Existing account registration, signed sessions, D1-backed settings, and provider read integrations | Studio now proxies sign-in/session/settings through a Pages Service Binding named `STUDIO_API`. Do not assume these users are the same people as Telegram users. |
-| `drobzila/Quran_rendering` | Quran video rendering engine | Reuse through a documented server-to-server job contract. Do not run Manim/FFmpeg inside a web request. |
-| Cloudflare TikTok Worker `calm-rice-36cb` | Existing TikTok OAuth/token and video workflow, with its existing KV/R2 resources | Preserve its service name, secrets, KV/R2 bindings, routes, and current authorization behavior. Changes require a separate review and end-to-end test. |
+| `nasamat-quran-publisher` | واجهة Studio، الجلسة، إعدادات المستخدم، إدارة الطلبات، عرض الحالة والمكتبة والجدولة | لا يشغّل Manim/FFmpeg داخل طلب ويب، ولا يحتفظ بأسرار المنصات في المتصفح، ولا يستنسخ وظائف الخدمات الأخرى |
+| `quran-app` / `nasamat-quran-stats` | خدمة الحسابات والجلسات والإعدادات الحالية عبر D1 | لا تُفترض مطابقتها لهوية Telegram ولا تُنشأ قاعدة بديلة دون مراجعة |
+| `Quran_rendering` | إنتاج الفيديو والتحقق من مخرجات الرندر | لا يتولى تسجيل مستخدم Studio أو النشر الاجتماعي |
+| `telegram_bot` | بوت Telegram الحالي، وتدفقات Telegram الخاصة به، وتكامل YouTube القديم الذي يتضمن OAuth والرفع والرندر-ثم-الرفع | ليس شرطاً للتسجيل أو استعمال Studio، وليس API عاماً للمتصفح، ولا يصبح المحرك الوحيد للمنصة |
+| `calm-rice-36cb` | Worker الحالي لتدفق TikTok OAuth والموارد التابعة له | لا يُستبدل ولا تتغير أسراره أو KV/R2 دون خطة مستقلة |
+| موصلات المنصات | OAuth ورفع/نشر ومتابعة حالة كل منصة حسب صلاحياتها | لا تشارك رموزها مع المتصفح ولا تعلن نجاحاً دون تأكيد المنصة |
 
-## Studio account proxy added\n\n- Pages Functions now proxy registration, login, logout, current-user lookup, and Studio settings to the existing `nasamat-quran-stats` Worker through a required Service Binding named `STUDIO_API`.\n- Session cookies are issued by the existing Worker and returned through the Pages origin; the browser never receives D1 credentials or provider tokens. Mutating proxy requests enforce same-origin checks and a small request-body limit.\n- The dashboard now requires a valid Studio session and persists creator preferences through the existing `/api/studio/settings` endpoint. Its media library, calendar, analytics, and publishing actions remain prototypes.\n- Production activation still requires the Cloudflare Pages Service Binding and end-to-end verification; source code alone does not prove the binding is configured.\n\n## Important verified boundaries
+## استقلالية Telegram
 
-- The Telegram bot has working code paths for Telegram registration, YouTube OAuth, token refresh, channel verification, manual upload, and render-then-upload.
-- The bot's current sync handler explicitly says scheduled publishing is not implemented. A settings table and an upload queue table do not constitute a running scheduler.
-- The Telegram bot's YouTube OAuth includes upload permission. The separate `quran-app` YouTube OAuth path previously inspected requests read-only access; do not use it for uploads without a deliberate scope and approval change.
-- The Telegram bot uses PostgreSQL. The `quran-app` Worker uses its own D1 binding. They are separate stores today.
-- The current Studio dashboard is a prototype; its local/demo state is not authenticated or persistent.
-- TikTok OAuth routes already exist in this repository and must not be overwritten while building general Studio functionality.
-- The D1 migrations in this repository are proposed schema artifacts only. Their existence does not prove a D1 database was created, bound, or migrated. Do not apply them or create Supabase/D1 resources as part of routine code changes.
+- إنشاء حساب Studio وتسجيل الدخول واستخدام محرر الفيديو والمكتبة لا يتطلب Telegram.
+- ربط Telegram ميزة اختيارية مستقلة، تُضاف فقط عند وجود وظيفة محددة يحتاجها المستخدم، مثل إشعارات البوت أو استيراد/تفويض خدمة قديمة.
+- لا يُنشأ حساب Studio تلقائياً من Telegram، ولا يُدمج سجل المستخدمين تلقائياً، ولا تُربط الحسابات بتطابق اسم المستخدم أو البريد.
+- إذا نُفذ الربط مستقبلاً، فيتطلب إثبات السيطرة على حساب Studio وحساب Telegram، ورمز ربط أحادي الاستخدام قصير الصلاحية، وموافقة صريحة، وإمكانية فصل الربط وسجل تدقيق.
+- فصل Telegram لا يحذف حساب Studio أو الفيديوهات أو الحسابات الاجتماعية الأخرى.
 
-## Target architecture — incremental, not a rewrite
+## حدود Studio وتدفق العمل
 
-1. **Studio UI:** keep Next.js/React/TypeScript and the current Cloudflare deployment.
-2. **Server-side API boundary:** add authenticated API routes only after choosing the authoritative identity/session service and proving its production configuration. Browser code must never receive provider secrets or refresh tokens.
-3. **Identity bridge:** design an explicit, one-time account-link flow between a Studio identity and an existing Telegram bot account. Verify control of both identities, store only the resulting mapping, support unlink/revoke, and audit changes. Never link accounts by matching usernames, email strings, or client-supplied Telegram IDs.
-4. **YouTube execution:** initially delegate to a narrowly scoped server-to-server adapter around the existing bot capabilities. Do not expose the bot's Telegram-only handlers as a public API. The adapter must authorize the mapped owner on every operation.
-5. **Rendering:** reuse `Quran_rendering` behind a job contract with job IDs, status, cancellation/timeout policy, output validation, and private media storage. Keep rendering separate from the request lifecycle.
-6. **TikTok:** preserve the existing OAuth Worker and only expose its supported operations through authenticated Studio server routes. Keep upload/draft/review distinct from public posting; platform approval and granted scopes govern what can be enabled.
-7. **Meta and other platforms:** add only after confirming the current app permissions, token ownership, upload requirements, and end-to-end behavior. Do not infer support from UI labels or old credentials.
+1. يسجل المستخدم في Studio دون اعتماد على Telegram.
+2. يختار السورة والآيات والقارئ والقالب وخيارات الفيديو.
+3. يتحقق خادم Studio من الجلسة والمدخلات والملكية، ثم يرسل مهمة إلى خدمة الرندر عبر عقد موثق.
+4. ينفذ عامل الرندر المهمة خارج طلب الويب، ويحفظ المخرج في مخزن خاص مع بياناته.
+5. يستعلم Studio عن حالة المهمة ويعرض المعاينة والمكتبة للمستخدم.
+6. يختار المستخدم موصل المنصة الذي يريد ربطه؛ كل موصل يدير OAuth والرفع والحالة ضمن صلاحياته.
+7. ينشئ Studio طلب نشر أو جدولة، بينما ينفذه عامل النشر المناسب ويعيد حالة موثقة.
+8. لا تُعرض حالة «تم النشر» إلا بعد تأكيد المنصة المستهدفة.
 
-## Data ownership and tenancy
+## الحسابات والبيانات
 
-- Do not create a new identity database until the existing identity stores and deployed bindings are reconciled.
-- Keep each provider's credentials in its current secure server-side store during the transition. Never copy tokens into the browser or a new database as a shortcut.
-- Every new Studio API request must derive the signed-in user from a verified server-side session, then authorize the requested resource against that user.
-- A Telegram ID, workspace ID, media ID, or social account ID supplied by the browser is not proof of ownership.
-- Before multi-user release, add tests proving that one user cannot read, modify, publish, or unlink another user's resources.
-- Retain audit events for account linking, provider authorization, publishing, deletion, and administrative actions.
-- Do not run the existing D1 migrations until a concrete decision identifies which service owns Studio data and how it relates to existing PostgreSQL/D1 data.
+- جلسة Studio الموثقة هي مصدر هوية طلبات Studio. لا تقبل endpoints هوية أو workspace أو media أو provider account يرسلها المتصفح كدليل ملكية.
+- خدمة `nasamat-quran-stats` الحالية وD1 الخاصة بها منفصلتان عن PostgreSQL الخاص ببوت Telegram. لا تخلط مخازن البيانات.
+- لا تنشئ قاعدة بيانات أو مزود مصادقة أو مخزن رموز جديداً قبل جرد الخدمات المنشورة وتحديد مالك البيانات.
+- كل مورد جديد يجب أن يُربط بالمستخدم/مساحة العمل على الخادم مع اختبارات عزل مستخدمين.
+- تبقى رموز OAuth في مخزن الخدمة المالكة لها ومشفرة؛ لا تُنسخ إلى الواجهة أو السجلات.
 
-## Delivery sequence
+## تكامل الرندر
 
-1. Reconcile deployed services, bindings, schemas, and current auth ownership (read-only audit).
-2. Choose one authoritative Studio session and implement the verified identity-link flow.
-3. Add a server-only adapter for the existing YouTube/render workflow, with ownership checks and contract tests.
-4. Persist generated media and jobs using the selected existing storage/database boundary; do not duplicate data stores.
-5. Complete the existing TikTok flow's account ownership, upload/draft, and status checks without changing its OAuth foundation.
-6. Add Meta only after permissions and end-to-end tests are verified.
-7. Build durable scheduling only after media persistence, job idempotency, retries, and a continuously running scheduler are available.
+- يُعرّف عقد JSON بإصدار واضح، ومعرّف مهمة فريد، ومدخلات موثقة، وحالات queued/running/succeeded/failed/cancelled.
+- يتحقق الخادم من رقم السورة ومدى الآيات والقارئ والنمط والأبعاد قبل إرسال المهمة.
+- يجب أن يدعم العامل idempotency والمهلة والإلغاء والتحقق من ملف الفيديو والصوت والمدة والأبعاد.
+- لا تُشغّل Manim أو FFmpeg داخل Pages Function أو طلب HTTP متزامن.
+- لا يُقبل النص القرآني من نموذج توليدي؛ يستخدم مصدر نص موثوق وتُختبر مطابقة الآيات وتوقيت الكلمات.
 
-## Security and release rules
+## التكاملات الاجتماعية
 
-- Never place secrets in source control, client bundles, `NEXT_PUBLIC_*`, or logs.
-- Use one-time, expiring OAuth state bound to the initiating signed-in user.
-- Use secure, HTTP-only, SameSite cookies and CSRF/origin protections for state-changing web requests.
-- Provider tokens remain server-side and encrypted at rest by the owning service.
-- Apply rate limits, bounded file sizes, content validation, and idempotency keys.
-- A job is marked published only after the platform confirms success.
-- Do not claim an integration is live until authorization, upload, status confirmation, revocation, and cross-user isolation pass end-to-end tests.
+- لكل منصة موصل مستقل بحدود OAuth وScopes ومتطلبات الوسائط والحالة الخاصة بها.
+- YouTube: يمكن إعادة استخدام قدرات البوت الحالية عبر adapter داخلي محدود بعد تصميم ربط ملكية آمن؛ لا يُكشف البوت مباشرة للويب.
+- TikTok: الحفاظ على Worker `calm-rice-36cb` ومساراته وموارده. لا يُفعّل النشر العام قبل موافقة التطبيق واختبارات الحساب والرفع والحالة.
+- Facebook وInstagram: لا تفعيل قبل التحقق من صلاحيات Meta الحالية ودورة الرفع والنشر كاملة.
+- Telegram: قناة/تكامل اختياري، وليس شرطاً لأي موصل اجتماعي آخر.
+
+## الأمان والإطلاق
+
+- حماية CSRF وOrigin، حدود أحجام الطلبات، rate limits، تحقق MIME، مفاتيح idempotency وسجل تدقيق.
+- اختبارات تمنع مستخدماً من قراءة أو تعديل أو نشر أو فصل موارد مستخدم آخر.
+- دعم الإلغاء وإعادة التفويض والحذف والتصدير وسياسة الاحتفاظ.
+- لا تُعلن ميزة إنتاجية قبل اختبار end-to-end وتأكيد الخدمة الخارجية.
+
+## ترتيب التنفيذ
+
+1. تثبيت جلسة Studio والتحقق من إعدادات الإنتاج.
+2. بناء مكتبة وسائط ومخزن دائم وفق ملكية بيانات واضحة.
+3. بناء عقد الرندر وربط `Quran_rendering`.
+4. إكمال واجهة التخصيص والمعاينة وحالات المهام.
+5. بناء موصلات المنصات المستقلة، بدءاً بما يمكن إثباته عملياً.
+6. إضافة Telegram اختيارياً لوظائفه المحددة، دون جعله شرطاً أو مركزاً للمنصة.
+7. إضافة الجدولة المتينة والمراقبة ومتطلبات الإطلاق العام.
