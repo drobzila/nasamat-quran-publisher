@@ -1,5 +1,13 @@
-export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+"use client";
+
+import { useEffect, useState } from "react";
+
+export default function RegisterPage() {
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setError(new URLSearchParams(window.location.search).get("error") || "");
+  }, []);
+
   return (
     <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] px-4 py-10 text-slate-900">
       <section className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-7 shadow-sm sm:p-9">
