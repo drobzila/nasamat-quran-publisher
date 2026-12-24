@@ -216,10 +216,30 @@ export default function DashboardPage() {
             </>}
 
             {active === "accounts" && <>
-              <SectionTitle eyebrow="الاتصال بالمنصات" title="حساباتك الاجتماعية" description="ستتمكن من ربط حساباتك ومنح الصلاحيات المطلوبة بعد تنفيذ التكاملات ومراجعتها." />
-              <div className="grid gap-4 md:grid-cols-2">{platforms.map(p => <div key={p.name} className="rounded-2xl border border-slate-100 bg-white p-6"><div className="flex items-start gap-4"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black ${p.tone}`}>{p.icon}</span><div className="flex-1"><h2 className="font-black">{p.name}</h2><p className="mt-1 text-xs text-slate-400">{p.subtitle}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-500">غير متصل</span></div><p className="mt-5 text-sm leading-7 text-slate-500">سيظهر هنا الحساب المرتبط والصلاحيات وحالة الاتصال عند تفعيل التكامل.</p><button onClick={() => setNotice(`ربط ${p.name} غير متاح بعد؛ لم يتم إعداد OAuth أو الحصول على موافقات المنصة.`)} className="mt-4 w-full cursor-not-allowed rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-400">الربط غير متاح حالياً</button></div>)}</div>
+              <SectionTitle eyebrow="الاتصال بالمنصات" title="حساباتك الاجتماعية" description="اربط قنواتك من صفحات التفويض الرسمية، وراجع كل فيديو قبل نشره." />
+              <div className="grid gap-4 md:grid-cols-2">
+                {platforms.map(p => (
+                  <div key={p.name} className="rounded-2xl border border-slate-100 bg-white p-6">
+                    <div className="flex items-start gap-4">
+                      <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black ${p.tone}`}>{p.icon}</span>
+                      <div className="flex-1"><h2 className="font-black">{p.name}</h2><p className="mt-1 text-xs text-slate-400">{p.subtitle}</p></div>
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-500">{p.name === "YouTube" ? "ربط متاح" : p.name === "TikTok" ? "إدارة متاحة" : "قريباً"}</span>
+                    </div>
+                    <p className="mt-5 text-sm leading-7 text-slate-500">
+                      {p.name === "YouTube" ? "اربط قناتك عبر Google، واختر فيديو من مكتبتك ثم وافق على رفعه يدوياً." : p.name === "TikTok" ? "إدارة ربط TikTok والنشر المباشر مع تأكيد مستقل لكل فيديو." : "سيتم تفعيل هذا التكامل بعد استكمال صلاحيات المنصة واختبار النشر."}
+                    </p>
+                    {p.name === "YouTube" ? (
+                      <a href="/dashboard/youtube" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">ربط وإدارة قناة YouTube</a>
+                    ) : p.name === "TikTok" ? (
+                      <a href="/tiktok" className="mt-4 block w-full rounded-xl border border-forest/20 py-3 text-center text-xs font-bold text-forest hover:bg-mint">إدارة TikTok</a>
+                    ) : (
+                      <button onClick={() => setNotice(`ربط ${p.name} غير متاح بعد؛ سيُفعّل بعد إعداد OAuth واختبار صلاحيات النشر.`)} className="mt-4 w-full rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-400">قريباً</button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </>}
-
+            
             {active === "analytics" && <>
               <SectionTitle eyebrow="الأداء" title="تحليلات المحتوى" description="ستعرض هذه المساحة أداء منشوراتك بعد ربط المنصات واستيراد الإحصاءات." />
               <div className="grid gap-4 sm:grid-cols-3">{["المشاهدات","التفاعل","نمو الجمهور"].map((label) => <div key={label} className="rounded-2xl border border-slate-100 bg-white p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-4 text-3xl font-black">—</p><p className="mt-2 text-xs text-slate-400">لا توجد بيانات متصلة بعد</p></div>)}</div>
