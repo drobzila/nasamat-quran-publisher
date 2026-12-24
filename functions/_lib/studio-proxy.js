@@ -10,7 +10,7 @@ function jsonError(message, status) {
   });
 }
 
-export async function proxyStudio(context, targetPath, allowedMethods) {
+export async function proxyStudio(context, targetPath, allowedMethods, options = {}) {
   const { request, env } = context;
 
   if (!allowedMethods.includes(request.method)) {
@@ -33,7 +33,7 @@ export async function proxyStudio(context, targetPath, allowedMethods) {
 
   const target = new URL(request.url);
   target.pathname = targetPath;
-  target.search = "";
+  target.search = options.preserveSearch ? new URL(request.url).search : "";
 
   const contentLength = Number(request.headers.get("Content-Length") || "0");
   if (Number.isFinite(contentLength) && contentLength > 32 * 1024) {
