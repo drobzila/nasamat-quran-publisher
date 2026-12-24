@@ -74,6 +74,37 @@ export default function CreateVideoPage() {
           setCatalog(payload);
           if (payload.reciters?.[0]) setReciter(payload.reciters[0].id);
           if (payload.styles?.some((item: { id: string }) => item.id === "midnight")) setStyle("midnight");
+
+          // Restore the most recent render after refresh instead of losing the UI state.
+          try {
+            const jobsResponse = await fetch("/api/studio/render-jobs", {
+              credentials: "same-origin",
+              cache: "no-store",
+            });
+            if (jobsResponse.ok) {
+              const jobsPayload = await jobsResponse.json();
+              const jobs: RenderJob[] = Array.isArray(jobsPayload.jobs) ? jobsPayload.jobs : [];
+              const latest = jobs.find((item) =>
+                ["queued", "rendering", "uploading"].includes(item.status)
+              ) || jobs[0];
+
+              if (latest && active) {
+                const detailResponse = await fetch(
+                  "/api/studio/render-jobs/" + encodeURIComponent(latest.id),
+                  { credentials: "same-origin", cache: "no-store" },
+                );
+                if (detailResponse.ok) {
+                  const detail = await detailResponse.json();
+                  if (active && detail.job) setJob(detail.job);
+                  if (active && detail.asset) setAsset(detail.asset);
+                } else if (active) {
+                  setJob(latest);
+                }
+              }
+            }
+          } catch {
+            // Catalog remains usable even if previous-job restoration is temporarily unavailable.
+          }
         }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "حدث خطأ أثناء تحميل الاستوديو.");
