@@ -1,11 +1,5 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
-
-export default function LoginPage() {
-  const params = useSearchParams();
-  const error = params.get("error");
-
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   return (
     <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] px-4 py-10 text-slate-900">
       <section className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-7 shadow-sm sm:p-9">
