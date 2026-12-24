@@ -1,0 +1,63 @@
+const JSON_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+};
+
+function jsonError(message, status) {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: JSON_HEADERS,
+  });
+}
+
+export async function proxyStudio(context, targetPath, allowedMethods) {
+  const { request, env } = context;
+
+  if (!allowedMethods.includes(request.method)) {
+    return jsonError("طريقة الطلب غير مسموحة.", 405);
+  }
+
+  if (!env.STUDIO_API || typeof env.STUDIO_API.fetch !== "function") {
+    return jsonError(
+      "خدمة الحسابات غير مربوطة بعد. أضف Service Binding باسم STUDIO_API إلى nasamat-quran-stats.",
+      503,
+    );
+  }
+
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    const origin = request.headers.get("Origin");
+    if (!origin || origin !== new URL(request.url).origin) {
+      return jsonError("مصدر الطلب غير صالح.", 403);
+    }
+  }
+
+  const target = new URL(request.url);
+  target.pathname = targetPath;
+  target.search = "";
+
+  const init = {
+    method: request.method,
+    headers: new Headers(request.headers),
+    redirect: "manual",
+  };
+
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    init.body = request.body;
+  }
+
+  try {
+    const upstreamRequest = new Request(target.toString(), init);
+    const upstreamResponse = await env.STUDIO_API.fetch(upstreamRequest);
+    const headers = new Headers(upstreamResponse.headers);
+    headers.set("Cache-Control", "no-store");
+    headers.delete("Content-Length");
+
+    return new Response(upstreamResponse.body, {
+      status: upstreamResponse.status,
+      statusText: upstreamResponse.statusText,
+      headers,
+    });
+  } catch {
+    return jsonError("تعذر الاتصال بخدمة الحسابات. حاول لاحقاً.", 502);
+  }
+}
