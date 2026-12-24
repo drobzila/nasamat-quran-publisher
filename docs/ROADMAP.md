@@ -13,6 +13,9 @@
 - [x] Add an interactive dashboard UI prototype.
 - [x] Define the target architecture and trust boundaries (`docs/ARCHITECTURE.md`).
 - [x] Add the initial multi-tenant D1 schema (`migrations/0001_initial.sql`).
+- [x] Add database-level tenant membership integrity triggers (`migrations/0002_tenant_integrity.sql`).
+- [x] Document Phase 1 resource setup and acceptance checks (`docs/PHASE1_RUNBOOK_AR.md`).
+- [x] Audit the current static prototype and existing TikTok Pages Functions without changing the TikTok Worker.
 - [ ] Deploy a preview environment.
 - [ ] Add real contact details and verified public policy pages.
 
