@@ -35,6 +35,15 @@
 9. أضف Telegram اختيارياً عند وجود ميزة واضحة. يتطلب الربط إثبات ملكية الطرفين وموافقة صريحة ورمزاً أحادي الاستخدام وإمكانية الفصل والتدقيق.
 10. أضف الجدولة بعد اكتمال تخزين الوسائط والموصلات ومفاتيح idempotency وعامل مستمر.
 
+## إعداد محرك الرندر ومخزن الوسائط
+
+- Worker الحالي nasamat-quran-stats يستخدم R2 binding باسم MEDIA_BUCKET إلى bucket الموجود nasamat-tiktok-videos، وملفات Studio تحت studio/.
+- خدمة Quran_rendering تُنشر من render.yaml، وتوفر RENDERER_API_KEY.
+- خزّن عنوان Render في Worker كـ RENDERER_BASE_URL، ومفتاح مطابق لقيمة Render كـ RENDERER_API_KEY. لا تضفهما إلى Git أو NEXT_PUBLIC_*.
+- migrations 0003_renderer_jobs.sql و0004_renderer_recovery.sql توسع جداول Studio الحالية فقط؛ لا تنشئ قاعدة جديدة.
+- افتح /dashboard/create لإنشاء الفيديو، و/dashboard/library لمعاينته وتنزيله.
+- خطوات ضبط المتغيرات والاختبار التفصيلي في مستودع quran-app ضمن docs/STUDIO_RENDER_SETUP_AR.md.
+
 ## شروط قبول التكامل
 
 - يمكن للمستخدم التسجيل واستخدام Studio دون Telegram.
