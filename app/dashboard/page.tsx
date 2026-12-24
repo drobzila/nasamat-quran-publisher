@@ -1,16 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Section = "overview" | "library" | "calendar" | "accounts" | "analytics" | "settings";
 type Video = { id: number; title: string; category: string; status: "منشور" | "مجدول" | "مسودة"; date: string; views: string; color: string };
 
-const initialVideos: Video[] = [
-  { id: 1, title: "سورة الرحمن — تلاوة خاشعة", category: "تلاوات قصيرة", status: "منشور", date: "اليوم، 10:00", views: "12.8K", color: "from-emerald-800 to-emerald-500" },
-  { id: 2, title: "آيات من سورة مريم", category: "آيات مختارة", status: "مجدول", date: "اليوم، 18:00", views: "—", color: "from-sky-900 to-cyan-600" },
-  { id: 3, title: "سورة طه — الآية 135", category: "تلاوات قصيرة", status: "مسودة", date: "لم يحدد", views: "—", color: "from-amber-800 to-orange-500" },
-  { id: 4, title: "ذكر الصباح", category: "أذكار", status: "منشور", date: "أمس، 08:00", views: "8.4K", color: "from-violet-900 to-purple-500" },
-];
+const initialVideos: Video[] = [];
 
 const navItems: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "نظرة عامة", icon: "⌂" },
@@ -45,6 +40,86 @@ export default function DashboardPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [selectedFile, setSelectedFile] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
+  const [authState, setAuthState] = useState<"loading" | "signed-in" | "signed-out" | "unavailable">("loading");
+  const [authMessage, setAuthMessage] = useState("");
+  const [accountName, setAccountName] = useState("حسابي");
+  const [settings, setSettings] = useState({
+    display_name: "",
+    locale: "ar",
+    timezone: "Africa/Algiers",
+    default_reciter: "",
+    default_style: "midnight",
+    default_aspect_ratio: "9:16",
+  });
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadAccount() {
+      try {
+        const response = await fetch("/api/studio/auth/me", { credentials: "same-origin", cache: "no-store" });
+        if (response.status === 401) {
+          if (active) setAuthState("signed-out");
+          return;
+        }
+        const account = await response.json();
+        if (!response.ok) throw new Error(account.error || "تعذر التحقق من جلسة الحساب.");
+        if (!active) return;
+        setAccountName(account.username || "حسابي");
+        setAuthState("signed-in");
+
+        const settingsResponse = await fetch("/api/studio/settings", { credentials: "same-origin", cache: "no-store" });
+        if (settingsResponse.ok) {
+          const payload = await settingsResponse.json();
+          if (active && payload.settings) {
+            setSettings({
+              display_name: payload.settings.display_name || "",
+              locale: payload.settings.locale || "ar",
+              timezone: payload.settings.timezone || "Africa/Algiers",
+              default_reciter: payload.settings.default_reciter || "",
+              default_style: payload.settings.default_style || "midnight",
+              default_aspect_ratio: payload.settings.default_aspect_ratio || "9:16",
+            });
+          }
+        }
+      } catch (error) {
+        if (active) {
+          setAuthMessage(error instanceof Error ? error.message : "تعذر الاتصال بخدمة الحسابات.");
+          setAuthState("unavailable");
+        }
+      }
+    }
+    loadAccount();
+    return () => { active = false; };
+  }, []);
+
+  async function saveSettings(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingSettings(true);
+    try {
+      const response = await fetch("/api/studio/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(settings),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "تعذر حفظ الإعدادات.");
+      setSettings({
+        display_name: payload.settings.display_name || "",
+        locale: payload.settings.locale || "ar",
+        timezone: payload.settings.timezone || "Africa/Algiers",
+        default_reciter: payload.settings.default_reciter || "",
+        default_style: payload.settings.default_style || "midnight",
+        default_aspect_ratio: payload.settings.default_aspect_ratio || "9:16",
+      });
+      setNotice("تم حفظ إعدادات الاستوديو في حسابك.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "تعذر حفظ الإعدادات.");
+    } finally {
+      setSavingSettings(false);
+    }
+  }
 
   const filteredVideos = useMemo(() => videos.filter((video) => video.title.toLowerCase().includes(query.toLowerCase())), [videos, query]);
 
@@ -57,6 +132,16 @@ export default function DashboardPage() {
   }
 
   const currentLabel = navItems.find((item) => item.id === active)?.label ?? "نظرة عامة";
+
+  if (authState === "loading") {
+    return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] p-6"><p className="rounded-2xl bg-white px-6 py-5 text-sm font-bold text-slate-600 shadow-sm">جارٍ التحقق من حسابك...</p></main>;
+  }
+  if (authState === "signed-out") {
+    return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] p-6"><section className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-sm"><h1 className="text-2xl font-black">سجّل الدخول إلى نسمات ستوديو</h1><p className="mt-3 text-sm leading-7 text-slate-500">لوحة العمل مخصصة لحسابك. سجّل الدخول أو أنشئ حساباً مجانياً للمتابعة.</p><div className="mt-6 flex gap-3"><a href="/login" className="flex-1 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white">تسجيل الدخول</a><a href="/register" className="flex-1 rounded-xl border border-emerald-800/20 px-4 py-3 text-sm font-bold text-emerald-800">حساب جديد</a></div></section></main>;
+  }
+  if (authState === "unavailable") {
+    return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] p-6"><section className="w-full max-w-xl rounded-3xl bg-white p-8 text-center shadow-sm"><h1 className="text-2xl font-black">خدمة الحسابات غير متاحة</h1><p className="mt-3 text-sm leading-7 text-slate-500">{authMessage}</p><p className="mt-3 text-xs leading-6 text-slate-400">يلزم ربط خدمة nasamat-quran-stats مع Pages باسم STUDIO_API. لا تُدخل بيانات الدخول قبل إتمام هذا الربط.</p><a href="/" className="mt-6 inline-flex rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold">العودة للرئيسية</a></section></main>;
+  }
 
   return (
     <main className="min-h-screen bg-[#f6f8f5] text-ink" dir="rtl">
@@ -79,8 +164,8 @@ export default function DashboardPage() {
           </div>
           <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 font-black text-forest">ن</div>
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">مساحة تجريبية</p><p className="text-xs text-slate-400">لم يتم تسجيل الدخول</p></div>
-            <span className="text-slate-300">⋯</span>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{accountName}</p><p className="text-xs text-slate-400">حساب مسجل</p></div>
+            <form action="/api/studio/auth/logout" method="post"><button className="rounded-lg px-2 py-1 text-xs font-bold text-slate-400 hover:bg-slate-50 hover:text-red-600">خروج</button></form>
           </div>
         </aside>
 
@@ -126,7 +211,7 @@ export default function DashboardPage() {
             {active === "calendar" && <>
               <SectionTitle eyebrow="التخطيط" title="جدولة النشر" description="رتّب خطة النشر وتابع المواعيد المقترحة عبر الأسبوع." action={<span className="rounded-full bg-amber-50 px-4 py-2 text-xs font-bold text-amber-700">تقويم تجريبي</span>} />
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-4"><div><p className="font-black">ديسمبر 2026</p><p className="mt-1 text-xs text-slate-400">عرض أسبوعي توضيحي</p></div><div className="flex gap-2"><button className="rounded-lg border border-slate-200 px-3 py-2 text-sm">→</button><button className="rounded-lg border border-slate-200 px-3 py-2 text-sm">اليوم</button><button className="rounded-lg border border-slate-200 px-3 py-2 text-sm">←</button></div></div>
-              <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white"><div className="grid min-w-[680px] grid-cols-7"><div className="col-span-7 grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-xs font-bold text-slate-500">{["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"].map(d => <div key={d} className="py-4">{d}</div>)}</div>{Array.from({length: 35}, (_, i) => <div key={i} className="min-h-28 border-b border-l border-slate-100 p-2"><span className={`text-xs ${i === 19 ? "flex h-6 w-6 items-center justify-center rounded-full bg-forest font-bold text-white" : "text-slate-400"}`}>{i < 4 ? 27 + i : i - 3}</span>{i === 22 && <div className="mt-2 rounded-lg bg-blue-50 p-2 text-[10px] font-bold leading-5 text-blue-700">18:00<br/>آيات من سورة مريم</div>}{i === 20 && <div className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] font-bold leading-5 text-emerald-700">10:00<br/>مقطع تجريبي</div>}</div>)}</div></div>
+              <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white"><div className="grid min-w-[680px] grid-cols-7"><div className="col-span-7 grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-xs font-bold text-slate-500">{["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"].map(d => <div key={d} className="py-4">{d}</div>)}</div>{Array.from({length: 35}, (_, i) => <div key={i} className="min-h-28 border-b border-l border-slate-100 p-2"><span className={`text-xs ${i === 19 ? "flex h-6 w-6 items-center justify-center rounded-full bg-forest font-bold text-white" : "text-slate-400"}`}>{i < 4 ? 27 + i : i - 3}</span>{false && <div className="mt-2 rounded-lg bg-blue-50 p-2 text-[10px] font-bold leading-5 text-blue-700">18:00<br/>آيات من سورة مريم</div>}{false && <div className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] font-bold leading-5 text-emerald-700">10:00<br/>مقطع تجريبي</div>}</div>)}</div></div>
               <p className="mt-4 text-xs leading-6 text-slate-400">الأحداث الظاهرة أمثلة توضيحية فقط. لا توجد مهام نشر مجدولة في الخلفية.</p>
             </>}
 
@@ -142,8 +227,20 @@ export default function DashboardPage() {
             </>}
 
             {active === "settings" && <>
-              <SectionTitle eyebrow="تفضيلات الحساب" title="الإعدادات" description="إعدادات مساحة العمل والخصوصية والتنبيهات." />
-              <div className="max-w-3xl space-y-4">{[{ title: "الملف الشخصي", desc: "اسم مساحة العمل ومعلومات صاحب الحساب." }, { title: "اللغة والمنطقة الزمنية", desc: "العربية · توقيت الجزائر (Africa/Algiers)." }, { title: "التنبيهات", desc: "إعدادات إشعارات النشر والأخطاء." }, { title: "الخصوصية والأمان", desc: "الجلسات والصلاحيات وحماية بيانات الحساب." }, { title: "سياسة الاستخدام والخصوصية", desc: "ستضاف الصفحات القانونية قبل الإطلاق العام." }].map((item, index) => <button key={item.title} onClick={() => setNotice("إعداد " + item.title + " سيُفعّل عند بناء نظام الحسابات وقاعدة البيانات.")} className="flex w-full items-center gap-4 rounded-2xl border border-slate-100 bg-white p-5 text-right transition hover:border-emerald-100"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sand text-forest">{["♙","◷","♧","◇","§"][index]}</span><span className="flex-1"><span className="block text-sm font-black">{item.title}</span><span className="mt-1 block text-xs leading-6 text-slate-400">{item.desc}</span></span><span className="text-slate-300">←</span></button>)}</div>
+              <SectionTitle eyebrow="تفضيلات الحساب" title="إعدادات الاستوديو" description="تُحفظ هذه التفضيلات في حسابك، ويمكن تعديلها لاحقاً." />
+              <form onSubmit={saveSettings} className="max-w-3xl space-y-5 rounded-2xl border border-slate-100 bg-white p-5 sm:p-7">
+                <div><label className="block text-sm font-bold">اسم مساحة العمل</label><input value={settings.display_name} onChange={e => setSettings(s => ({ ...s, display_name: e.target.value }))} maxLength={60} placeholder={accountName} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-forest" /></div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div><label className="block text-sm font-bold">لغة الواجهة</label><select value={settings.locale} onChange={e => setSettings(s => ({ ...s, locale: e.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"><option value="ar">العربية</option><option value="fr">Français</option><option value="en">English</option></select></div>
+                  <div><label className="block text-sm font-bold">المنطقة الزمنية</label><input value={settings.timezone} onChange={e => setSettings(s => ({ ...s, timezone: e.target.value }))} maxLength={64} required className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-forest" /></div>
+                </div>
+                <div><label className="block text-sm font-bold">القارئ الافتراضي (اختياري)</label><input value={settings.default_reciter} onChange={e => setSettings(s => ({ ...s, default_reciter: e.target.value }))} maxLength={120} placeholder="اختره لاحقاً من قائمة القراء" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-forest" /></div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div><label className="block text-sm font-bold">النمط البصري الافتراضي</label><select value={settings.default_style} onChange={e => setSettings(s => ({ ...s, default_style: e.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">{[["midnight","ليلي"],["green","أخضر"],["royal","ملكي"],["ocean","محيطي"],["sand","رملي"],["slate","رمادي"],["burgundy","عنابي"],["ivory","عاجي"],["obsidian","أسود"],["plum","برقوقي"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+                  <div><label className="block text-sm font-bold">أبعاد الفيديو الافتراضية</label><select value={settings.default_aspect_ratio} onChange={e => setSettings(s => ({ ...s, default_aspect_ratio: e.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"><option value="9:16">عمودي 9:16</option><option value="1:1">مربع 1:1</option><option value="16:9">أفقي 16:9</option></select></div>
+                </div>
+                <div className="flex flex-col justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center"><p className="text-xs leading-6 text-slate-400">لا يتم تفعيل النشر التلقائي أو جدولة النشر من هذه الإعدادات.</p><button disabled={savingSettings} className="rounded-xl bg-forest px-6 py-3 text-sm font-bold text-white disabled:opacity-50">{savingSettings ? "جارٍ الحفظ..." : "حفظ الإعدادات"}</button></div>
+              </form>
             </>}
             <footer className="mt-10 border-t border-slate-200/70 pt-5 text-center text-[11px] text-slate-400">نسمات للنشر · نسخة واجهة تجريبية · جميع البيانات المعروضة أمثلة غير حقيقية</footer>
           </div>
