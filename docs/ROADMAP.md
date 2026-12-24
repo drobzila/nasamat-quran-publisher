@@ -19,7 +19,7 @@
 
 ## Known gaps (not yet production features)
 
-- [ ] Studio sign-in and persistent dashboard state.
+- [x] Studio sign-in/register/logout proxy and signed-session gate implemented against the existing `nasamat-quran-stats` Worker.\n- [x] Creator preferences persist through the existing Studio settings API.\n- [ ] Configure the Pages Service Binding `STUDIO_API` and complete production end-to-end validation.
 - [ ] Verified identity linking between Studio accounts and Telegram bot accounts.
 - [ ] A safe server-to-server YouTube adapter; the Telegram bot is not a public web API.
 - [ ] Durable generated-media storage and a Studio-owned media library.
@@ -43,7 +43,7 @@
 - [ ] Implement one-time verified linking to an existing Telegram bot account.
 - [ ] Add unlink/revoke and audit events.
 - [ ] Test that users cannot access another user's Telegram/YouTube/TikTok connections.
-- [ ] Replace demo profile/settings with server-backed data.
+- [x] Replace profile/settings placeholder with server-backed creator preferences.\n- [ ] Replace demo media/calendar data with a real persisted media/job library.
 
 ## Milestone 3 — Personalized video creation
 
