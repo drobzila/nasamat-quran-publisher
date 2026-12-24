@@ -29,7 +29,7 @@
 - لا نغيّر TikTok Worker أو أسراره أو KV/R2 bindings ضمن تغييرات Studio العامة.
 - لا نعلن دعم منصة أو جدولة قبل اختبارات end-to-end وتأكيد المنصة للنتيجة.
 
-## التشغيل المحلي
+## ربط خدمة الحسابات على Cloudflare Pages\n\nأضف Service Binding باسم `STUDIO_API` يشير إلى Worker `nasamat-quran-stats` في بيئتي Production وPreview. هذا الربط يستخدم حسابات وجلسات D1 الموجودة بالفعل؛ لا تنشئ قاعدة بيانات جديدة. تفاصيل الخطوات في [دليل إعداد الربط](docs/CLOUDFLARE_BINDING_SETUP_AR.md).\n\n## التشغيل المحلي
 
 يتطلب Node.js وGit.
 
