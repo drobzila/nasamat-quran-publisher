@@ -1,58 +1,56 @@
-# المرحلة الأولى — دليل التنفيذ والربط
+# Nasamat Studio — Integration runbook (verified baseline)
 
-هذه الوثيقة تفصل ما يمكن تثبيته في المستودع عما يتطلب موارد حساب Cloudflare ومشروع Supabase. لا توجد في المستودع الحالي بيانات تثبت إنشاء D1 أو إعداد Supabase؛ لذلك لا نعتبر المصادقة أو عزل المستخدمين منفذين بعد.
+## Purpose
 
-## الحالة التي تم التحقق منها
+This runbook replaces the earlier assumption that Studio should immediately create a new Supabase project and D1 database. The existing ecosystem already contains identity, token, rendering, and platform-specific services. Reconcile them before provisioning anything new.
 
-- الموقع الحالي Next.js مع `output: "export"`؛ الواجهة ثابتة وتُنشر إلى Cloudflare Pages.
-- لوحة التحكم تستخدم بيانات محلية تجريبية، ولا يوجد تسجيل دخول حقيقي أو تخزين دائم.
-- Pages Functions الحالية مخصصة لتمرير TikTok إلى Service Binding `OAUTH_WORKER`.
-- عامل TikTok وKV الخاص به مستقلان؛ لا تغيّر اسمهما أو أسرارهما أو مساحة KV الحالية.
-- لا يوجد ملف إعداد Cloudflare Pages/D1 في جذر المستودع، ولا يوجد تعريف binding باسم `DB`.
-- `migrations/0001_initial.sql` هو المخطط الأولي. أضيفت إليه طبقة قيود عضوية في `0002_tenant_integrity.sql`.
+## Verified source-level state
 
-## قرارات التنفيذ
+- `nasamat-quran-publisher` contains the Next.js UI prototype, TikTok Pages routes, and the source for the separate TikTok OAuth Worker.
+- The existing TikTok Worker is `calm-rice-36cb`; preserve its secrets, KV/R2 bindings, and deployed service.
+- `telegram_bot` contains Telegram registration, PostgreSQL, YouTube OAuth (including upload scope), refresh-token handling, channel verification, manual uploads, and render-then-upload.
+- The bot's `handlers/sync.py` explicitly reports that scheduled publishing is not ready. Do not present its `youtube_settings` or `upload_queue` tables as a functioning scheduler.
+- `quran-app` has a separate session/API and D1-backed implementation. It is not automatically linked to Telegram bot users or their PostgreSQL records.
+- `Quran_rendering` is a separate rendering engine.
+- Proposed SQL migration files in this repository do not prove that a remote D1 database exists or has been migrated.
 
-- المصادقة المقترحة: Supabase Auth، مع إبقاء مفاتيح الخدمة على الخادم فقط.
-- D1 هي قاعدة بيانات التطبيق؛ لا نخزن كلمات المرور أو أسرار Supabase فيها.
-- صفحات Next.js تبقى static export. تُنفذ واجهات API من Cloudflare Pages Functions داخل `functions/api`.
-- كل endpoint محمي يتحقق من JWT على الخادم، ثم يتحقق من عضوية المستخدم في مساحة العمل قبل قراءة أو تعديل بياناتها.
-- لا نضيف واجهة API عامة للوسائط أو المهام قبل تفعيل المصادقة والتحقق من العزل.
-- لا يتم تفعيل دعم TikTok أو غيره في لوحة المنتج العامة لمجرد وجود مسارات OAuth تجريبية.
+## Do not do these things yet
 
-## إعداد الموارد — مرة واحدة في Cloudflare/Supabase
+1. Do not create a new Supabase project or a second D1/PostgreSQL database.
+2. Do not run `wrangler d1 migrations apply` for the proposed Studio schema.
+3. Do not copy Telegram IDs, user rows, OAuth tokens, or refresh tokens into another service.
+4. Do not expose the Telegram bot's existing handlers directly as web endpoints.
+5. Do not replace or rename the TikTok Worker, its service binding, KV namespace, R2 bucket, secrets, or OAuth routes.
+6. Do not advertise YouTube scheduling, Meta publishing, or TikTok public posting as complete.
 
-1. أنشئ مشروع Supabase مجانيّاً مخصصاً لـ Nasamat Studio، واضبط عنوان الموقع وروابط إعادة التوجيه على نطاق Pages الفعلي.
-2. فعّل تأكيد البريد الإلكتروني وسياسة كلمة مرور مناسبة. لا تشارك مفاتيح المشروع في المحادثة.
-3. أنشئ قاعدة D1 باسم `nasamat-studio` من لوحة Cloudflare أو عبر Wrangler.
-4. اربط D1 بمشروع Pages باسم binding هو `DB`، مع الحفاظ على Service Binding الحالي `OAUTH_WORKER` كما هو.
-5. أضف متغيرات البيئة المطلوبة إلى Pages Functions:
-   - `SUPABASE_URL`
-   - `SUPABASE_ANON_KEY`
-   - `APP_ORIGIN` (عنوان Pages الرسمي)
-   لا تضف Service Role Key إلى المتصفح. إذا احتجناه لعملية إدارية محددة فسيكون Worker secret منفصلاً.
-6. احتفظ بمعرف D1 وبيانات Supabase في إعدادات Cloudflare/Supabase، وليس في Git.
+## Required read-only deployment reconciliation
 
-## تطبيق migrations
+Before code connects services, record (without revealing secret values):
 
-نفّذ من مجلد المشروع بعد إنشاء قاعدة D1 وربطها:
+- Which production service currently owns Studio sign-in and session cookies.
+- The actual D1 database binding used by `quran-app`, and the PostgreSQL service used by `telegram_bot`.
+- The deployed Worker names and bindings for Pages → TikTok OAuth.
+- The deployed renderer URL and authentication mechanism.
+- The hosting process for `telegram_bot` and whether it can support a separate internal API/worker process.
+- Whether database backups and migrations are in place.
 
-```powershell
-npx.cmd wrangler d1 migrations apply nasamat-studio --remote
-```
+Do not print credentials, cookies, access tokens, refresh tokens, or encryption keys in logs or chat.
 
-إذا كانت أداة Wrangler لا ترى قاعدة البيانات، تحقق أولاً من تسجيل الدخول واسم قاعدة D1 والـ binding. لا تنشئ قاعدة بديلة إذا كانت هناك قاعدة مستخدمة بالفعل.
+## Safe implementation order
 
-## معايير القبول قبل متابعة المرحلة الثانية
+1. Select one authoritative Studio session service after deployment verification.
+2. Add a one-time account-link flow that proves control of both the Studio identity and Telegram account. Bind the resulting mapping server-side; allow revocation and audit it.
+3. Add a private server-to-server YouTube adapter. Authenticate every request and resolve the Telegram owner from the verified mapping; never accept an arbitrary Telegram ID from the browser.
+4. Define a versioned render job contract and persist output before introducing scheduling.
+5. Complete TikTok upload/draft/status operations through the existing Worker only after verifying account ownership and scopes.
+6. Add Meta only after the actual app permissions and end-to-end publish lifecycle are confirmed.
+7. Build durable scheduling with idempotency, retry/backoff, worker liveness, and provider-confirmed completion.
 
-- تسجيل مستخدم جديد ثم تأكيد البريد وتسجيل الدخول والخروج.
-- إنشاء سجل `users` ومساحة عمل واحدة وعضوية owner تلقائياً.
-- رفض كل API الطلبات التي لا تحمل جلسة صحيحة.
-- مستخدم A لا يستطيع قراءة أو تعديل workspace أو ملف أو مهمة أو حساب اجتماعي خاص بمستخدم B حتى لو عرف المعرّف.
-- اختبارات إيجابية وسلبية على كل endpoint، بما في ذلك محاولة تغيير workspace_id.
-- عدم تسجيل JWT أو access/refresh tokens في السجلات.
-- التحقق من أن وظائف TikTok الحالية لا تزال تعمل بعد إضافة binding `DB`.
+## Acceptance criteria
 
-## ما لا يمكن تنفيذه من Git وحده
-
-إنشاء مشروع Supabase وقاعدة D1 وربطهما وإضافة أسرارهما وتشغيل migration عن بُعد يتطلب صلاحية مباشرة إلى حسابات الخدمات. لا تُعد هذه الخطوات مكتملة حتى تُنفذ وتُختبر في الحساب الفعلي.
+- Two test users cannot access or modify each other's media or connected accounts.
+- Account linking requires proof of control of both identities and cannot be replayed.
+- Provider tokens never reach browser code or logs.
+- Repeated job delivery does not create duplicate posts.
+- Failed, pending, and confirmed provider states are represented accurately.
+- Existing Telegram bot and TikTok OAuth workflows continue working after each change.
