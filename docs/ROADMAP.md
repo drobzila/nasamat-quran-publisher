@@ -1,57 +1,79 @@
-# Product roadmap
+# Nasamat Studio — Product roadmap
 
-## Product decisions
-- The product is completely free; no paid plans or subscription billing.
-- Each creator generates personalized content using their own selected Quran source, reciter, visual template, and output settings.
-- The existing `drobzila/nasamat-quran-publisher` repository is the application. Keep `drobzila/quran-app` untouched.
-- Reuse the rendering engine from `drobzila/Quran_rendering` as a separate worker.
+## Fixed product decisions
 
-## Milestone 1 — Public foundation
-- [x] Create the repository and project overview.
-- [x] Add the Next.js + TypeScript starter.
-- [x] Add an Arabic RTL landing page.
-- [x] Add an interactive dashboard UI prototype.
-- [x] Define the target architecture and trust boundaries (`docs/ARCHITECTURE.md`).
-- [x] Add the initial multi-tenant D1 schema (`migrations/0001_initial.sql`).
-- [x] Add database-level tenant membership integrity triggers (`migrations/0002_tenant_integrity.sql`).
-- [x] Document Phase 1 resource setup and acceptance checks (`docs/PHASE1_RUNBOOK_AR.md`).
-- [x] Audit the current static prototype and existing TikTok Pages Functions without changing the TikTok Worker.
-- [ ] Deploy a preview environment.
-- [ ] Add real contact details and verified public policy pages.
+- Free service; no paid plans.
+- Every creator generates personalized Quran videos from their own selections.
+- `drobzila/nasamat-quran-publisher` is the main Studio application.
+- Reuse existing services; do not create duplicate authentication, databases, token stores, or rendering engines.
+- Work on `main` in small, tested changes. Preserve the current TikTok OAuth Worker and bindings.
 
-## Milestone 2 — Identity and workspace
-- [ ] Configure authentication provider and verified sign-in.
-- [ ] Implement user records and workspace creation.
-- [ ] Enforce workspace membership checks in every API.
-- [ ] Add automated tenant-isolation tests.
-- [ ] Replace demo profile and settings with real account data.
+## Existing capabilities (verified in source)
 
-## Milestone 3 — Content management and generation
-- [x] Prototype the media library, content statuses, and publishing calendar UI.
-- [ ] Configure private R2 media storage and authenticated uploads/downloads.
-- [ ] Implement drafts, captions, and per-platform metadata.
-- [ ] Add generation API, queue contract, and idempotent job lifecycle.
-- [ ] Integrate the Python rendering worker from `Quran_rendering`.
-- [ ] Persist the calendar and publishing history.
+- [x] Arabic RTL landing page and dashboard prototype.
+- [x] Existing TikTok OAuth Pages routes and separate Worker source.
+- [x] Telegram bot registration and PostgreSQL-backed user records.
+- [x] Telegram bot YouTube OAuth with upload scope and token refresh.
+- [x] Telegram bot manual YouTube upload and render-then-upload flow.
+- [x] Quran rendering engine in a separate repository.
 
-## Milestone 4 — Platform integrations
-- [ ] OAuth state validation and secure callback handling.
-- [ ] Server-side token encryption and refresh lifecycle.
-- [ ] YouTube, Meta, and TikTok integrations according to granted scopes.
-- [ ] Respect platform review, approval, rate limits, and publishing restrictions.
-- [ ] Add publishing queue, retries, and confirmation-based statuses.
+## Known gaps (not yet production features)
 
-## Milestone 5 — Free public service
-- [ ] Add transparent fair-use limits and queue backpressure (no paid tiers).
-- [ ] Add retention controls and user-initiated deletion/export.
-- [ ] Add operational monitoring, abuse prevention, and incident handling.
-- [ ] Complete privacy, security, accessibility, and end-to-end tests.
+- [ ] Studio sign-in and persistent dashboard state.
+- [ ] Verified identity linking between Studio accounts and Telegram bot accounts.
+- [ ] A safe server-to-server YouTube adapter; the Telegram bot is not a public web API.
+- [ ] Durable generated-media storage and a Studio-owned media library.
+- [ ] A durable generation job contract and status interface.
+- [ ] Durable scheduled publishing. The Telegram bot sync handler currently reports that scheduling is not ready.
+- [ ] Verified TikTok account ownership and complete upload/draft/status workflow from Studio.
+- [ ] Meta integration verification, including current permissions and full publish lifecycle.
+- [ ] Cross-user authorization tests, audit logging, operational monitoring, export/deletion, and final policy review.
 
-## Release requirements
-- No real user data until authentication and access controls are tested.
-- No real OAuth credentials in source control or client-side code.
-- Terms of Service and Privacy Policy must accurately describe the shipped product.
-- Do not advertise a platform as supported until its integration has passed end-to-end tests and required platform approval.
-- Never report a post as published until the provider confirms it.
+## Milestone 1 — Correct integration foundation
 
-> The current dashboard content and interactions are still prototype UI. The D1 schema and architecture are the first implementation foundation; authentication, persistent data, media storage, rendering, and publishing are not yet live.
+- [x] Map the existing repositories and service boundaries.
+- [x] Record the verified capabilities and explicit gaps.
+- [ ] Confirm deployed runtime configuration, production bindings, and database ownership.
+- [ ] Decide which existing session service is authoritative for Studio.
+- [ ] Stop treating the proposed D1 migrations or Supabase setup as deployed infrastructure.
+
+## Milestone 2 — Identity and account ownership
+
+- [ ] Implement Studio sign-in using the selected existing identity service.
+- [ ] Implement one-time verified linking to an existing Telegram bot account.
+- [ ] Add unlink/revoke and audit events.
+- [ ] Test that users cannot access another user's Telegram/YouTube/TikTok connections.
+- [ ] Replace demo profile/settings with server-backed data.
+
+## Milestone 3 — Personalized video creation
+
+- [ ] Define a versioned request/response contract for Quran rendering.
+- [ ] Add server-side validation for surah, ayah range, reciter, visual preset, and output profile.
+- [ ] Persist job state and generated media in the selected existing storage boundary.
+- [ ] Show generation progress, failure reasons, preview, and media history.
+- [ ] Verify Quran text and word/audio timing against trusted source data.
+
+## Milestone 4 — Connected accounts and publishing
+
+- [ ] Add authenticated Studio server routes for provider operations.
+- [ ] Complete YouTube delegation through the existing bot service.
+- [ ] Verify TikTok account mapping and draft/upload/status lifecycle without replacing its OAuth Worker.
+- [ ] Verify Meta permissions and upload/publish lifecycle before enabling it.
+- [ ] Add durable queue, idempotency, retries, scheduling worker, and provider-confirmed status.
+- [ ] Add cancellation, reconnect, and clear failure states.
+
+## Milestone 5 — Public readiness
+
+- [ ] Fair-use limits and queue backpressure.
+- [ ] User-controlled retention, export, and deletion.
+- [ ] Security, tenant-isolation, accessibility, and end-to-end tests.
+- [ ] Monitoring and incident handling.
+- [ ] Ensure Terms and Privacy pages match the features actually shipped.
+
+## Release gates
+
+- No real user data before verified identity and authorization are implemented.
+- No public API that trusts a Telegram ID or workspace ID supplied by the browser.
+- No new database or auth provider until existing production resources are reconciled.
+- No platform marked supported until authorization, upload, provider status, revocation, and cross-user isolation pass end-to-end tests.
+- Never report a post as published without provider confirmation.
