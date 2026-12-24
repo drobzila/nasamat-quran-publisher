@@ -1,11 +1,5 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
-
-export default function RegisterPage() {
-  const params = useSearchParams();
-  const error = params.get("error");
-
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   return (
     <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] px-4 py-10 text-slate-900">
       <section className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-7 shadow-sm sm:p-9">
@@ -15,8 +9,8 @@ export default function RegisterPage() {
         {error && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{error === "exists" ? "اسم المستخدم مستخدم بالفعل. اختر اسماً آخر." : "تحقق من اسم المستخدم وكلمة المرور: الاسم 3–30 حرفاً، وكلمة المرور 10 أحرف على الأقل."}</p>}
         <form action="/api/studio/auth/register" method="post" className="mt-7 space-y-4">
           <label className="block text-sm font-bold">اسم المستخدم
-            <input name="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_.-]{3,30}" autoComplete="username" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-emerald-700" />
-            <span className="mt-1 block text-xs font-normal text-slate-400">3 إلى 30 حرفاً أو رقماً، ويمكن استخدام النقطة والشرطة والشرطة السفلية.</span>
+            <input name="username" required minLength={3} maxLength={30} autoComplete="username" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-emerald-700" />
+            <span className="mt-1 block text-xs font-normal text-slate-400">3 إلى 30 حرفاً أو رقماً؛ العربية واللاتينية مقبولتان.</span>
           </label>
           <label className="block text-sm font-bold">كلمة المرور
             <input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-emerald-700" />
