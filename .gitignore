@@ -8,3 +8,10 @@ dist
 .env.local
 .env.*.local
 .vercel
+
+# Local Wrangler state
+.wrangler/
+worker/.wrangler/
+
+# TypeScript build cache
+*.tsbuildinfo
