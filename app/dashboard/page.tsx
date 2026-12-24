@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Section = "overview" | "library" | "calendar" | "accounts" | "analytics" | "settings";
 type Video = { id: number; title: string; category: string; status: "منشور" | "مجدول" | "مسودة"; date: string; views: string; color: string };
@@ -93,7 +93,7 @@ export default function DashboardPage() {
     return () => { active = false; };
   }, []);
 
-  async function saveSettings(event: React.FormEvent<HTMLFormElement>) {
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSavingSettings(true);
     try {
