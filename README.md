@@ -16,6 +16,14 @@ Studio هو مركز إدارة تجربة المستخدم وتنسيق الم�
 - `telegram_bot`: بوت Telegram وخدماته الحالية وتدفق YouTube القديم؛ لا يُعرض كـ API عام ولا يفرض على مستخدمي Studio.
 - `calm-rice-36cb`: Worker TikTok الحالي، ويجب الحفاظ على موارده وتدفق OAuth.
 
+## إنشاء الفيديو والمكتبة
+
+- واجهة إنشاء الفيديو: `/dashboard/create`.
+- المكتبة والمعاينة والتنزيل: `/dashboard/library`.
+- المهام تحفظ في D1 الحالي والملفات في R2 الحالي ضمن بادئة `studio/`.
+- يلزم ضبط `RENDERER_BASE_URL` و`RENDERER_API_KEY` في Worker حتى يعمل الربط مع خدمة Quran_rendering.
+- راجع [دليل إعداد محرك الرندر](https://github.com/drobzila/quran-app/blob/main/docs/STUDIO_RENDER_SETUP_AR.md).
+
 ## الحالة الحالية
 
 - صفحات التسجيل والدخول ووسيط Pages للجلسات والإعدادات موجودة في المصدر.
