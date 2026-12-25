@@ -64,7 +64,11 @@ export async function proxyStudio(context, targetPath, allowedMethods, options =
       statusText: upstreamResponse.statusText,
       headers,
     });
-  } catch {
-    return jsonError("تعذر الاتصال بخدمة الحسابات. حاول لاحقاً.", 502);
+  } catch (error) {
+    console.error("STUDIO_API service binding request failed", {
+      targetPath,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return jsonError("تعذر الاتصال بخدمة الحسابات. تحقق من ربط STUDIO_API ونشر خدمة nasamat-quran-stats.", 502);
   }
 }
