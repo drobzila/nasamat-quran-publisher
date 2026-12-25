@@ -5,9 +5,7 @@ compatibility_date = "2026-12-20"
 [[env.production.services]]
 binding = "OAUTH_WORKER"
 service = "calm-rice-36cb"
-environment = "production"
 
 [[env.production.services]]
 binding = "STUDIO_API"
 service = "nasamat-quran-stats"
-environment = "production"
