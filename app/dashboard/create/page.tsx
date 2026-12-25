@@ -43,6 +43,22 @@ const statusNames: Record<RenderJob["status"], string> = {
   failed: "تعذر إنشاء الفيديو", cancelled: "أُلغيت المهمة",
 };
 
+function jobMessage(job: RenderJob) {
+  if (job.status === "queued") return "تم استلام طلبك. سيبدأ المحرك العمل عليه عندما يصبح دوره متاحاً.";
+  if (job.status === "rendering") return "يجري بناء المشاهد القرآنية وتجهيز الصورة والتلاوة. قد تستغرق هذه المرحلة بعض الوقت؛ يمكنك البقاء هنا أو العودة لاحقاً.";
+  if (job.status === "uploading") return "اكتمل إنشاء الفيديو، ويجري الآن نقله إلى مكتبتك الخاصة والتحقق من حفظه.";
+  if (job.status === "ready") return "أصبح الفيديو جاهزاً في مكتبتك. يمكنك معاينته وتنزيله، ولن يُنشر دون موافقتك.";
+  if (job.status === "failed") return "لم تكتمل المعالجة. احتفظ بمعرّف المهمة أدناه عند طلب المساعدة، ويمكنك مراجعة سبب التعذر.";
+  return "تم إيقاف مهمة إنشاء الفيديو.";
+}
+
+function jobStage(job: RenderJob) {
+  if (job.status === "ready") return 3;
+  if (job.status === "uploading") return 2;
+  if (job.status === "rendering") return 1;
+  return 0;
+}
+
 export default function CreateVideoPage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,6 +72,8 @@ export default function CreateVideoPage() {
   const [job, setJob] = useState<RenderJob | null>(null);
   const [asset, setAsset] = useState<MediaAsset | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [connectionNotice, setConnectionNotice] = useState("");
+  const [pollFailures, setPollFailures] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -139,9 +157,14 @@ export default function CreateVideoPage() {
         if (!response.ok) throw new Error(payload.error || "تعذر تحديث حالة المهمة.");
         if (!active) return;
         setJob(payload.job);
+        setConnectionNotice("");
+        setPollFailures(0);
         if (payload.asset) setAsset(payload.asset);
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "تعذر الاتصال بخدمة الرندر.");
+        if (active) {
+          setPollFailures((count) => count + 1);
+          setConnectionNotice(cause instanceof Error ? cause.message : "تعذر تحديث الحالة مؤقتاً. سنحاول مجدداً تلقائياً.");
+        }
       }
     }, 3500);
     return () => { active = false; window.clearInterval(timer); };
@@ -150,6 +173,8 @@ export default function CreateVideoPage() {
   async function createVideo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setConnectionNotice("");
+    setPollFailures(0);
     setAsset(null);
     if (!catalog || !selectedSurah) return;
     if (ayahEnd < ayahStart || ayahEnd - ayahStart + 1 > catalog.max_ayahs_per_video) {
@@ -173,6 +198,7 @@ export default function CreateVideoPage() {
       const payload = await response.json();
       if (!response.ok && !payload.job) throw new Error(payload.error || "تعذر بدء إنشاء الفيديو.");
       setJob(payload.job);
+      setConnectionNotice("");
       if (payload.job?.status === "failed") setError(payload.job.error_message || "تعذر بدء محرك الرندر.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "حدث خطأ أثناء إرسال طلب الإنشاء.");
@@ -186,16 +212,16 @@ export default function CreateVideoPage() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f6f8f5] px-4 py-8 text-slate-900 sm:px-8">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <main dir="rtl" className="min-h-screen bg-[#f7f9f6] px-4 py-8 text-slate-900 sm:px-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="relative mb-8 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-[2rem] border border-[#24533e] bg-[radial-gradient(ellipse_at_82%_20%,#1b6045_0%,transparent_48%),linear-gradient(125deg,#06251d_0%,#0a392b_58%,#06271e_100%)] px-6 py-7 text-white shadow-[0_24px_65px_rgba(6,37,29,.16)] sm:px-9 sm:py-9">
           <div>
-            <a href="/dashboard" className="text-sm font-bold text-emerald-800">← العودة إلى لوحة التحكم</a>
-            <p className="mt-4 text-xs font-bold text-emerald-800">نسمات ستوديو · محرك القرآن</p>
-            <h1 className="mt-2 text-3xl font-black">إنشاء فيديو قرآني</h1>
-            <p className="mt-2 text-sm leading-7 text-slate-500">اختر الآيات والقارئ والتصميم. سيُنشأ الفيديو في خدمة الرندر المستقلة ثم يُحفظ تلقائياً في مكتبتك الخاصة.</p>
+            <a href="/dashboard" className="text-sm font-bold text-[#f0d895] transition hover:text-white">← العودة إلى لوحة التحكم</a>
+            <p className="mt-4 text-xs font-bold tracking-wide text-[#f0d895]">نسمات ستوديو · مساحة صناعة المحتوى</p>
+            <h1 className="mt-2 text-3xl font-black sm:text-4xl">أنشئ فيديوك القرآني</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-emerald-50/75">اختر الآيات والتلاوة والهوية البصرية، ثم تابع مراحل المعالجة حتى يصل الفيديو إلى مكتبتك الخاصة.</p>
           </div>
-          <span className="rounded-full border border-emerald-100 bg-white px-4 py-2 text-xs font-bold text-emerald-800">عمودي 1080 × 1920</span>
+          <span className="rounded-full border border-[#e5bd62]/35 bg-white/5 px-4 py-2 text-xs font-bold text-[#f0d895] backdrop-blur">عمودي 1080 × 1920 · لا نشر تلقائي</span>
         </header>
 
         {error && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">{error}</div>}
@@ -206,7 +232,7 @@ export default function CreateVideoPage() {
           </section>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]">
-            <form onSubmit={createVideo} className="space-y-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
+            <form onSubmit={createVideo} className="space-y-6 rounded-3xl border border-[#e4ebe5] bg-white p-5 shadow-[0_18px_50px_rgba(24,48,37,.045)] sm:p-7">
               <section>
                 <h2 className="text-lg font-black">١. اختيار الآيات</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-400">يمكنك اختيار آية واحدة أو خمس آيات متتابعة من السورة نفسها.</p>
@@ -247,16 +273,31 @@ export default function CreateVideoPage() {
 
             <aside className="space-y-5">
               <section className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
-                <h2 className="font-black">معاينة حالة الإنشاء</h2>
+                <h2 className="font-black text-[#173a2b]">رحلة إنشاء الفيديو</h2>
+                <p className="mt-1 text-xs leading-6 text-slate-400">سنوضح لك ما تم وما يجري حالياً، مع تحديث الحالة تلقائياً.</p>
                 {!job ? (
                   <div className="mt-5 rounded-2xl bg-slate-50 p-8 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-2xl text-emerald-800">▶</div><p className="mt-4 text-sm font-bold">لم تبدأ أي مهمة بعد</p><p className="mt-2 text-xs leading-6 text-slate-400">بعد إرسال الطلب ستظهر هنا حالة الرندر والتقدم.</p></div>
                 ) : (
                   <div className="mt-5">
                     <div className="flex items-center justify-between gap-3"><span className="text-sm font-bold">{statusNames[job.status]}</span><span className="text-sm font-black tabular-nums">{job.progress}%</span></div>
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-700 transition-all" style={{ width: job.progress + "%" }} /></div>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-l from-[#d5aa4f] to-[#176b4e] transition-all duration-700" style={{ width: job.progress + "%" }} /></div>
+                    <p className="mt-3 rounded-xl border border-[#e8eee9] bg-[#f7f9f6] px-3 py-3 text-xs leading-6 text-[#496254]">{jobMessage(job)}</p>
+                    <div className="mt-4 space-y-3">
+                      {[{ title: "استلام طلبك", detail: "تم تسجيل إعدادات الفيديو", step: 0 }, { title: "إنشاء المشاهد والتلاوة", detail: "يعالج محرك القرآن التصميم والصوت", step: 1 }, { title: "حفظ الفيديو", detail: "نقل الملف والتحقق من وجوده في المكتبة", step: 2 }].map((item) => {
+                        const currentStage = jobStage(job);
+                        const complete = job.status === "ready" || currentStage > item.step;
+                        const current = currentStage === item.step && !["ready", "failed", "cancelled"].includes(job.status);
+                        return <div key={item.step} className="flex items-center gap-3">
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black ${complete ? "bg-[#eaf4ed] text-[#176b4e]" : current ? "bg-[#f8f0dc] text-[#8b6825]" : "bg-slate-100 text-slate-400"}`}>{complete ? "✓" : item.step + 1}</span>
+                          <div className="min-w-0 flex-1"><p className={`text-xs font-bold ${complete || current ? "text-[#173a2b]" : "text-slate-400"}`}>{item.title}</p><p className="mt-0.5 text-[11px] text-slate-400">{item.detail}</p></div>
+                          {current && <span className="h-2 w-2 animate-pulse rounded-full bg-[#c79b3e]" />}
+                        </div>;
+                      })}
+                    </div>
+                    {connectionNotice && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-800">{connectionNotice} {pollFailures > 1 ? `(محاولة تحديث رقم ${pollFailures})` : ""}</p>}
                     <p className="mt-3 break-all text-[10px] text-slate-400">معرّف المهمة: {job.id}</p>
                     {job.status === "failed" && <p className="mt-3 rounded-xl bg-red-50 p-3 text-xs leading-6 text-red-700">{job.error_message || "تعذر إنشاء الفيديو."}</p>}
-                    {job.status === "ready" && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-800">اكتمل الفيديو وحُفظ في مكتبتك الخاصة.</p>}
+                    {job.status === "ready" && <p className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs leading-6 text-emerald-800">اكتمل الفيديو وحُفظ في مكتبتك الخاصة. راجعه قبل تنزيله أو استخدامه على أي منصة.</p>}
                   </div>
                 )}
               </section>
