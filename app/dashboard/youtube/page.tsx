@@ -240,6 +240,7 @@ export default function YouTubeStudioPage() {
             </form>
             {notice && <p role="status" className={"mt-5 rounded-xl px-4 py-3 text-sm leading-7 " + (noticeKind === "success" ? "bg-emerald-50 text-emerald-800" : noticeKind === "error" ? "bg-rose-50 text-rose-800" : "bg-sky-50 text-sky-800")}>{notice}</p>}
             {publishedUrl && <a href={publishedUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-sm font-bold text-emerald-800 underline">فتح الفيديو على YouTube</a>}
+            {publishedUrl && <a href="/dashboard/meta" className="mt-3 mr-4 inline-flex text-sm font-bold text-emerald-800 underline">متابعة النشر على Instagram وFacebook ←</a>}
           </section>
 
           <aside className="space-y-5">
