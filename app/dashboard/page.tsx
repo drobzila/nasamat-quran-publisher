@@ -223,15 +223,17 @@ export default function DashboardPage() {
                     <div className="flex items-start gap-4">
                       <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black ${p.tone}`}>{p.icon}</span>
                       <div className="flex-1"><h2 className="font-black">{p.name}</h2><p className="mt-1 text-xs text-slate-400">{p.subtitle}</p></div>
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-500">{p.name === "YouTube" ? "ربط متاح" : p.name === "TikTok" ? "إدارة متاحة" : "قريباً"}</span>
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-500">{p.name === "YouTube" || p.name === "Facebook" ? "ربط متاح" : p.name === "TikTok" ? "إدارة متاحة" : "قريباً"}</span>
                     </div>
                     <p className="mt-5 text-sm leading-7 text-slate-500">
-                      {p.name === "YouTube" ? "اربط قناتك عبر Google، واختر فيديو من مكتبتك ثم وافق على رفعه يدوياً." : p.name === "TikTok" ? "إدارة ربط TikTok والنشر المباشر مع تأكيد مستقل لكل فيديو." : "سيتم تفعيل هذا التكامل بعد استكمال صلاحيات المنصة واختبار النشر."}
+                      {p.name === "YouTube" ? "اربط قناتك عبر Google، واختر فيديو من مكتبتك ثم وافق على رفعه يدوياً." : p.name === "TikTok" ? "إدارة ربط TikTok والنشر المباشر مع تأكيد مستقل لكل فيديو." : p.name === "Facebook" ? "اربط صفحة Facebook عبر Meta OAuth. يشمل التفويض أيضاً صلاحيات حساب Instagram الاحترافي المرتبط بالصفحة." : "اربط حساب Instagram الاحترافي من خلال تفويض Meta المشترك."}
                     </p>
                     {p.name === "YouTube" ? (
                       <a href="/dashboard/youtube" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">ربط وإدارة قناة YouTube</a>
                     ) : p.name === "TikTok" ? (
                       <a href="/tiktok" className="mt-4 block w-full rounded-xl border border-forest/20 py-3 text-center text-xs font-bold text-forest hover:bg-mint">إدارة TikTok</a>
+                    ) : p.name === "Facebook" || p.name === "Instagram" ? (
+                      <a href="/connect/meta" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">ربط {p.name} عبر Meta</a>
                     ) : (
                       <button onClick={() => setNotice(`ربط ${p.name} غير متاح بعد؛ سيُفعّل بعد إعداد OAuth واختبار صلاحيات النشر.`)} className="mt-4 w-full rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-400">قريباً</button>
                     )}
