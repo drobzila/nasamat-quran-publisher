@@ -19,11 +19,8 @@ const steps = [
 
 function BrandMark() {
   return (
-    <span className="nasamat-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32" fill="none">
-        <path d="M18.1 3.2a12.4 12.4 0 1 0 10.7 18.4A10.1 10.1 0 0 1 18.1 3.2Z" fill="currentColor" />
-        <path d="m24.9 3.3.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z" fill="currentColor" />
-      </svg>
+    <span className="nasamat-mark">
+      <img src="/nasamat-icon.png" alt="" aria-hidden="true" />
     </span>
   );
 }
