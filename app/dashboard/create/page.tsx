@@ -78,6 +78,9 @@ export default function CreateVideoPage() {
   const [submitting, setSubmitting] = useState(false);
   const [connectionNotice, setConnectionNotice] = useState("");
   const [pollFailures, setPollFailures] = useState(0);
+  const [estimatedDuration, setEstimatedDuration] = useState<number | null>(null);
+  const [estimatingDuration, setEstimatingDuration] = useState(false);
+  const [estimateError, setEstimateError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -142,6 +145,47 @@ export default function CreateVideoPage() {
     () => catalog?.surahs.find((item) => item.number === surah),
     [catalog, surah],
   );
+
+  useEffect(() => {
+    if (!catalog || !selectedSurah || ayahStart < 1 || ayahEnd < ayahStart ||
+        ayahEnd > selectedSurah.ayah_count || ayahEnd - ayahStart + 1 > catalog.max_ayahs_per_video) {
+      setEstimatedDuration(null);
+      setEstimatingDuration(false);
+      setEstimateError("");
+      return;
+    }
+
+    const controller = new AbortController();
+    setEstimatedDuration(null);
+    setEstimateError("");
+    setEstimatingDuration(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/studio/estimate", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ surah, ayah_start: ayahStart, ayah_end: ayahEnd, reciter }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "تعذر تقدير مدة الفيديو.");
+        setEstimatedDuration(Number(payload.estimated_duration_seconds));
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setEstimateError(cause instanceof Error ? cause.message : "تعذر حساب المدة حالياً.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setEstimatingDuration(false);
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [catalog, selectedSurah, surah, ayahStart, ayahEnd, reciter]);
 
   useEffect(() => {
     if (!selectedSurah) return;
@@ -270,6 +314,24 @@ export default function CreateVideoPage() {
 
               <div className="rounded-xl bg-[#f2f7f3] p-4 text-xs leading-6 text-slate-600">
                 النص القرآني يُقرأ من بيانات محرك Quran_rendering، والصوت يُحمّل للقارئ المحدد لكل آية. لا يتم نشر الفيديو تلقائياً.
+              </div>
+              <div aria-live="polite" className={`rounded-2xl border p-4 ${estimatedDuration !== null && estimatedDuration >= 60 ? "border-amber-200 bg-amber-50 text-amber-950" : "border-emerald-100 bg-emerald-50 text-emerald-950"}`}>
+                <p className="text-sm font-black">المدة المتوقعة قبل الإنشاء</p>
+                {estimatingDuration ? (
+                  <p className="mt-2 text-xs leading-6">نحسب مدة التلاوة للقارئ والآيات المختارة...</p>
+                ) : estimatedDuration !== null ? (
+                  <>
+                    <p className="mt-1 text-2xl font-black tabular-nums">{estimatedDuration} ثانية</p>
+                    <p className="mt-1 text-xs leading-6">
+                      {estimatedDuration >= 60
+                        ? "ننصح بتقليل عدد الآيات ليكون الفيديو أقل من دقيقة إذا كنت تستهدف Shorts أو Reels."
+                        : "المدة أقل من دقيقة؛ خيار مناسب لمقطع قصير."}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs leading-6">{estimateError || "اختر السورة والآيات والقارئ لعرض المدة المتوقعة."}</p>
+                )}
+                <p className="mt-2 text-[11px] opacity-75">التقدير محسوب من ملفات التلاوة الفعلية، وقد يختلف الناتج النهائي بفارق بسيط.</p>
               </div>
               <button disabled={submitting || Boolean(job && !["ready", "failed", "cancelled"].includes(job.status))} className="w-full rounded-xl bg-emerald-800 px-5 py-4 text-sm font-black text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50">
                 {submitting ? "جارٍ إرسال الطلب..." : job && !["ready", "failed", "cancelled"].includes(job.status) ? "المهمة قيد التنفيذ..." : "إنشاء الفيديو وحفظه في المكتبة"}
