@@ -1,5 +1,6 @@
 "use client";
 
+import NasamatLoader from "../../../components/NasamatLoader";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Catalog = {
@@ -208,11 +209,11 @@ export default function CreateVideoPage() {
   }
 
   if (loading) {
-    return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] p-6"><p className="rounded-2xl bg-white px-6 py-5 text-sm font-bold text-slate-600">جارٍ تجهيز استوديو الفيديو...</p></main>;
+    return <NasamatLoader fullScreen title="جارٍ تجهيز استوديو الفيديو" message="نحمّل خيارات التلاوة والتصميم ونستعيد آخر مهمة." />;
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f7f9f6] px-4 py-8 text-slate-900 sm:px-8">
+    <main dir="rtl" className="min-h-screen bg-[#f7f9f6] px-4 py-8 text-slate-900 sm:px-8">\n      {submitting && <NasamatLoader fullScreen variant="orbit" title="جارٍ إرسال طلب الإنشاء" message="نرسل اختياراتك إلى محرك نسمات ونجهّز مهمة الفيديو." />}
       <div className="mx-auto max-w-6xl">
         <header className="relative mb-8 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-[2rem] border border-[#24533e] bg-[radial-gradient(ellipse_at_82%_20%,#1b6045_0%,transparent_48%),linear-gradient(125deg,#06251d_0%,#0a392b_58%,#06271e_100%)] px-6 py-7 text-white shadow-[0_24px_65px_rgba(6,37,29,.16)] sm:px-9 sm:py-9">
           <div>
@@ -281,7 +282,7 @@ export default function CreateVideoPage() {
                   <div className="mt-5">
                     <div className="flex items-center justify-between gap-3"><span className="text-sm font-bold">{statusNames[job.status]}</span><span className="text-sm font-black tabular-nums">{job.progress}%</span></div>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-l from-[#d5aa4f] to-[#176b4e] transition-all duration-700" style={{ width: job.progress + "%" }} /></div>
-                    <p className="mt-3 rounded-xl border border-[#e8eee9] bg-[#f7f9f6] px-3 py-3 text-xs leading-6 text-[#496254]">{jobMessage(job)}</p>
+                    <p className="mt-3 rounded-xl border border-[#e8eee9] bg-[#f7f9f6] px-3 py-3 text-xs leading-6 text-[#496254]">{jobMessage(job)}</p>\n                    {["queued", "rendering", "uploading"].includes(job.status) && <NasamatLoader compact title={statusNames[job.status]} message={jobMessage(job)} variant="book" />}
                     <div className="mt-4 space-y-3">
                       {[{ title: "استلام طلبك", detail: "تم تسجيل إعدادات الفيديو", step: 0 }, { title: "إنشاء المشاهد والتلاوة", detail: "يعالج محرك القرآن التصميم والصوت", step: 1 }, { title: "حفظ الفيديو", detail: "نقل الملف والتحقق من وجوده في المكتبة", step: 2 }].map((item) => {
                         const currentStage = jobStage(job);
