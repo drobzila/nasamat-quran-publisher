@@ -1,5 +1,6 @@
 "use client";
 
+import NasamatLoader from "../../../components/NasamatLoader";
 import { useEffect, useState } from "react";
 
 type MediaAsset = {
@@ -76,7 +77,7 @@ export default function LibraryPage() {
         </header>
 
         {error && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-        {loading ? <div className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">جارٍ تحميل مكتبتك...</div> : (
+        {loading ? <NasamatLoader title="جارٍ تحميل مكتبتك" message="نرتّب فيديوهاتك وسجل المهام لتكون جاهزة للعرض." variant="orbit" /> : (
           <>
             <section>
               <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-black">الفيديوهات المحفوظة</h2><span className="text-xs text-slate-400">{media.length} ملف</span></div>
