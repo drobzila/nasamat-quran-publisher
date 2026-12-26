@@ -356,3 +356,87 @@ a { color: inherit; text-decoration: none; }
 .dashboard-content input:focus, .dashboard-content select:focus {
   box-shadow: 0 0 0 4px rgba(23, 107, 78, 0.08);
 }
+
+
+/* Dashboard visual refresh — aligned with Nasamat homepage */
+.nasamat-dashboard {
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(229,189,98,.13), transparent 32%),
+    radial-gradient(ellipse at 8% 62%, rgba(33,131,101,.08), transparent 36%),
+    #f4f7f2 !important;
+  color: #173629;
+  font-family: "Noto Naskh Arabic", "Amiri", serif;
+}
+.nasamat-dashboard .dashboard-content { max-width: 1480px; padding-top: 34px; }
+.dashboard-section-eyebrow { display:flex; align-items:center; gap:11px; margin-bottom:8px; }
+.dashboard-title-mark { display:grid; place-items:center; width:34px; height:34px; padding:3px; border:1px solid rgba(205,169,83,.5); border-radius:11px; background:#fff; box-shadow:0 5px 16px rgba(20,59,42,.08); }
+.dashboard-title-mark img { width:100%; height:100%; object-fit:contain; }
+.dashboard-content h1 { font-size:clamp(27px,3vw,38px) !important; line-height:1.55 !important; font-weight:900; color:#103a2b !important; }
+.dashboard-content h2 { color:#173e2e !important; font-weight:900; }
+.dashboard-content p { line-height:1.9; }
+.dashboard-content .text-xs { line-height:1.8; }
+.dashboard-content .grid > .dashboard-stat-card {
+  position:relative; overflow:hidden; min-height:150px;
+  border:1px solid #e6ebe3 !important; border-radius:22px !important;
+  background:linear-gradient(145deg,#fff 0%,#fcfdf9 100%) !important;
+  box-shadow:0 12px 32px rgba(17,58,40,.055) !important;
+}
+.dashboard-stat-card:before {
+  position:absolute; top:0; right:0; left:0; height:3px;
+  background:linear-gradient(90deg,transparent,#dfbd6c,transparent); content:"";
+}
+.dashboard-stat-card > div:first-child { flex-direction:row-reverse; }
+.dashboard-stat-icon { color:#9b7835 !important; background:#fbf4e4 !important; border:1px solid #f0e4c4; }
+.dashboard-stat-card > p:nth-of-type(1) { color:#143d2d; font-size:32px; font-weight:900; }
+.dashboard-content .rounded-2xl.border.bg-white,
+.dashboard-content form.rounded-2xl {
+  border-radius:23px !important;
+  box-shadow:0 14px 38px rgba(17,58,40,.055) !important;
+}
+.dashboard-content .rounded-2xl.border.bg-white:hover { transform:translateY(-2px); }
+.dashboard-content .dashboard-btn,
+.dashboard-content a.bg-forest,
+.dashboard-content button.bg-forest {
+  color:#173629 !important;
+  background:linear-gradient(120deg,#f1d68e,#dcae49) !important;
+  border:1px solid rgba(190,148,55,.22);
+  box-shadow:0 9px 23px rgba(209,165,65,.18);
+}
+.dashboard-content .dashboard-btn:hover,
+.dashboard-content a.bg-forest:hover,
+.dashboard-content button.bg-forest:hover { background:linear-gradient(120deg,#f5dfa7,#e5bd62) !important; }
+.dashboard-content .border-forest\/15,
+.dashboard-content .border-forest\/20 { border-color:rgba(23,107,78,.18) !important; }
+.dashboard-content .bg-mint { background:#edf4ed !important; }
+.dashboard-topbar-mark {
+  display:grid; place-items:center; width:39px; height:39px; padding:3px;
+  border:1px solid rgba(229,189,98,.5); border-radius:13px;
+  background:rgba(255,255,255,.08); box-shadow:0 5px 16px rgba(0,0,0,.12);
+}
+.dashboard-topbar-mark img { width:100%; height:100%; object-fit:contain; }
+.dashboard-empty-state {
+  display:flex; min-height:220px; flex-direction:column; align-items:center; justify-content:center;
+  padding:25px; border:1px dashed #dce6dc; border-radius:18px;
+  background:linear-gradient(145deg,#fbfdf9,#f4f8f1); text-align:center;
+}
+.dashboard-empty-icon {
+  display:grid; place-items:center; width:52px; height:52px; margin-bottom:12px;
+  border:1px solid #ead9ad; border-radius:17px; color:#9a7836;
+  background:#fbf4e4; font-size:23px;
+}
+.dashboard-sidebar nav button { min-height:47px; border-radius:14px; }
+.dashboard-sidebar nav button span:first-child { color:#e3c77e; }
+.dashboard-content input,.dashboard-content select {
+  border-radius:13px !important; border-color:#e1e9e0 !important;
+  background-color:#fff;
+}
+.dashboard-content input:focus,.dashboard-content select:focus {
+  border-color:#b7cdbb !important; outline:none;
+}
+.dashboard-footer { font-size:11px !important; letter-spacing:.01em; }
+@media (max-width: 640px) {
+  .nasamat-dashboard .dashboard-content { padding-top:22px; }
+  .dashboard-stat-card { min-height:135px; }
+  .dashboard-section-eyebrow { gap:8px; }
+  .dashboard-title-mark { width:31px; height:31px; }
+}
