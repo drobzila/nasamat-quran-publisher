@@ -37,6 +37,8 @@ export default function MetaPublishingPage() {
   const [noticeKind, setNoticeKind] = useState<"info" | "success" | "error">("info");
 
   const selectedAsset = useMemo(() => media.find((item) => item.id === assetId) || null, [media, assetId]);
+  const providerConnected = (provider: Provider) =>
+    connected && (provider === "facebook" ? Boolean(accounts.facebook) : Boolean(accounts.instagram));
 
   useEffect(() => {
     let cancelled = false;
@@ -59,11 +61,13 @@ export default function MetaPublishingPage() {
         if (!mediaResponse.ok) throw new Error(mediaPayload.error || "تعذر تحميل مكتبة الفيديو.");
         if (cancelled) return;
         setConnected(status.meta === true);
-        setPages(Array.isArray(pagePayload.pages) ? pagePayload.pages : []);
+        const availablePages = Array.isArray(pagePayload.pages) ? pagePayload.pages : [];
+        setPages(availablePages);
         setSelectedPageId(String(pagePayload.selected_page_id || ""));
+        const activePage = availablePages.find((page: { id: string }) => page.id === String(pagePayload.selected_page_id || ""));
         setAccounts({
-          instagram: stats.instagram?.name || stats.instagram?.username || "",
-          facebook: stats.facebook?.name || "",
+          instagram: stats.instagram?.name || stats.instagram?.username || activePage?.instagram?.username || "",
+          facebook: stats.facebook?.name || activePage?.name || "",
         });
         const videos = Array.isArray(mediaPayload.media)
           ? mediaPayload.media.filter((item: MediaAsset) => item.content_type?.startsWith("video/"))
@@ -116,7 +120,7 @@ export default function MetaPublishingPage() {
   }
 
   async function publish(provider: Provider) {
-    if (!connected || !selectedAsset || !consents[provider] || busy) return;
+    if (!providerConnected(provider) || !selectedAsset || !consents[provider] || busy) return;
     setBusy(provider);
     setNotice("جارٍ تجهيز الفيديو وإرساله إلى " + (provider === "instagram" ? "Instagram" : "Facebook") + "...");
     setNoticeKind("info");
@@ -171,6 +175,7 @@ export default function MetaPublishingPage() {
             </a>
           </div>
           {!connected && <p className="mt-4 text-sm leading-7 text-amber-100">يلزم منح صلاحيات إدارة الصفحة ونشر المحتوى على Instagram أثناء الربط.</p>}
+          {connected && !accounts.instagram && <p className="mt-4 text-sm leading-7 text-amber-100">لن يظهر النشر على Instagram حتى تختار صفحة مرتبطة بحساب Instagram احترافي (Business أو Creator).</p>}
         </section>
 
         {connected && pages.length > 0 && (
@@ -220,7 +225,7 @@ export default function MetaPublishingPage() {
                     <h2 className="text-xl font-black">{provider.title}</h2>
                     <p className="mt-1 text-xs text-slate-500">{provider.subtitle}</p>
                     <p className="mt-2 text-xs font-bold text-emerald-800">
-                      {connected ? (accounts[provider.id] || "الحساب مرتبط") : "بانتظار ربط Meta"}
+                      {providerConnected(provider.id) ? accounts[provider.id] : provider.id === "instagram" ? "اربط Instagram احترافياً بصفحة Facebook المختارة" : "اختر صفحة Facebook"}
                     </p>
                   </div>
                   <span className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800">موافقة مستقلة</span>
@@ -239,12 +244,12 @@ export default function MetaPublishingPage() {
                 <label className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
                   <input type="checkbox" checked={consents[provider.id]}
                     onChange={(event) => setConsents((current) => ({ ...current, [provider.id]: event.target.checked }))}
-                    disabled={!connected || !selectedAsset || !!busy || !!result} className="mt-1 h-4 w-4 accent-emerald-700" />
+                    disabled={!providerConnected(provider.id) || !selectedAsset || !!busy || !!result} className="mt-1 h-4 w-4 accent-emerald-700" />
                   <span>راجعت الفيديو والوصف، وأوافق على نشر هذا الفيديو الآن على {provider.title} بالحساب المرتبط.</span>
                 </label>
 
                 <button type="button" onClick={() => publish(provider.id)}
-                  disabled={!connected || !selectedAsset || !consents[provider.id] || !!busy || !!result}
+                  disabled={!providerConnected(provider.id) || !selectedAsset || !consents[provider.id] || !!busy || !!result}
                   className="mt-4 w-full rounded-xl bg-[#174832] px-5 py-3.5 text-sm font-black text-white hover:bg-[#12563c] disabled:cursor-not-allowed disabled:opacity-40">
                   {busy === provider.id ? "جارٍ النشر..." : result ? "تم تأكيد النشر" : "موافقة ونشر على " + (provider.id === "instagram" ? "Instagram" : "Facebook")}
                 </button>
