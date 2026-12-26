@@ -259,9 +259,9 @@ export default function DashboardPage() {
                     ) : p.name === "TikTok" ? (
                       <a href="/tiktok" className="mt-4 block w-full rounded-xl border border-forest/20 py-3 text-center text-xs font-bold text-forest hover:bg-mint">إدارة TikTok</a>
                     ) : p.name === "Instagram" ? (
-                      <a href="/dashboard/meta" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.meta ? "إدارة حساب Instagram المتصل" : "ربط Instagram عبر Meta"}</a>
+                      <a href={connections.meta ? "/dashboard/meta" : "/connect/meta"} className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.meta ? "إدارة حساب Instagram المتصل" : "ربط Instagram عبر Meta"}</a>
                     ) : p.name === "Facebook" ? (
-                      <a href="/connect/meta" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.meta ? "إعادة ربط Facebook" : "ربط Facebook عبر Meta"}</a>
+                      <a href={connections.meta ? "/dashboard/meta" : "/connect/meta"} className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.meta ? "إدارة صفحة Facebook المتصلة" : "ربط Facebook عبر Meta"}</a>
                     ) : (
                       <button onClick={() => setNotice(`ربط ${p.name} غير متاح بعد؛ سيُفعّل بعد إعداد OAuth واختبار صلاحيات النشر.`)} className="mt-4 w-full rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-400">قريباً</button>
                     )}
