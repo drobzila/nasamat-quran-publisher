@@ -21,6 +21,9 @@ export default function MetaPublishingPage() {
   const [loading, setLoading] = useState(true);
   const [connected, setConnected] = useState(false);
   const [accounts, setAccounts] = useState<{ instagram?: string; facebook?: string }>({});
+  const [pages, setPages] = useState<{ id: string; name: string; instagram?: { id: string; username?: string | null } | null }[]>([]);
+  const [selectedPageId, setSelectedPageId] = useState("");
+  const [selectingPage, setSelectingPage] = useState(false);
   const [media, setMedia] = useState<MediaAsset[]>([]);
   const [assetId, setAssetId] = useState("");
   const [captions, setCaptions] = useState<Record<Provider, string>>({
@@ -39,10 +42,11 @@ export default function MetaPublishingPage() {
     let cancelled = false;
     async function load() {
       try {
-        const [statusResponse, mediaResponse, statsResponse] = await Promise.all([
+        const [statusResponse, mediaResponse, statsResponse, pagesResponse] = await Promise.all([
           fetch("/api/connection-status", { cache: "no-store", credentials: "same-origin" }),
           fetch("/api/studio/media", { cache: "no-store", credentials: "same-origin" }),
           fetch("/api/stats", { cache: "no-store", credentials: "same-origin" }),
+          fetch("/api/meta/pages", { cache: "no-store", credentials: "same-origin" }),
         ]);
         if (statusResponse.status === 401 || mediaResponse.status === 401) {
           throw new Error("يرجى تسجيل الدخول إلى نسمات أولاً.");
@@ -50,10 +54,13 @@ export default function MetaPublishingPage() {
         const status = await statusResponse.json();
         const mediaPayload = await mediaResponse.json();
         const stats = statsResponse.ok ? await statsResponse.json() : {};
+        const pagePayload = pagesResponse.ok ? await pagesResponse.json() : { pages: [] };
         if (!statusResponse.ok) throw new Error(status.error || "تعذر قراءة حالة الحسابات.");
         if (!mediaResponse.ok) throw new Error(mediaPayload.error || "تعذر تحميل مكتبة الفيديو.");
         if (cancelled) return;
         setConnected(status.meta === true);
+        setPages(Array.isArray(pagePayload.pages) ? pagePayload.pages : []);
+        setSelectedPageId(String(pagePayload.selected_page_id || ""));
         setAccounts({
           instagram: stats.instagram?.name || stats.instagram?.username || "",
           facebook: stats.facebook?.name || "",
@@ -75,6 +82,38 @@ export default function MetaPublishingPage() {
     load();
     return () => { cancelled = true; };
   }, []);
+
+  async function selectPage(pageId: string) {
+    if (!pageId || pageId === selectedPageId || selectingPage) return;
+    setSelectingPage(true);
+    setNotice("جارٍ تحديث الصفحة وحساب Instagram المرتبط...");
+    setNoticeKind("info");
+    try {
+      const response = await fetch("/api/meta/select-page", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ page_id: pageId }),
+      });
+      const payload = await response.json();
+      if (!response.ok || payload.ok !== true) throw new Error(payload.error || "تعذر اختيار الصفحة.");
+      setSelectedPageId(pageId);
+      const selected = pages.find((page) => page.id === pageId);
+      setAccounts({
+        facebook: selected?.name || payload.page_name || "",
+        instagram: selected?.instagram?.username || "",
+      });
+      setResults({});
+      setConsents({ instagram: false, facebook: false });
+      setNotice("تم تحديث الصفحة وحساب Instagram المرتبط بها.");
+      setNoticeKind("success");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "تعذر تحديث الصفحة.");
+      setNoticeKind("error");
+    } finally {
+      setSelectingPage(false);
+    }
+  }
 
   async function publish(provider: Provider) {
     if (!connected || !selectedAsset || !consents[provider] || busy) return;
@@ -133,6 +172,23 @@ export default function MetaPublishingPage() {
           </div>
           {!connected && <p className="mt-4 text-sm leading-7 text-amber-100">يلزم منح صلاحيات إدارة الصفحة ونشر المحتوى على Instagram أثناء الربط.</p>}
         </section>
+
+        {connected && pages.length > 0 && (
+          <section className="mt-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
+            <h2 className="text-xl font-black">حسابات Meta المرتبطة</h2>
+            <p className="mt-2 text-sm leading-7 text-slate-500">اختر صفحة Facebook التي تريد النشر عليها. سيُستخدم حساب Instagram الاحترافي المرتبط بالصفحة المختارة إن وُجد.</p>
+            <label className="mt-4 block text-sm font-bold">صفحة Facebook</label>
+            <select value={selectedPageId} onChange={(event) => void selectPage(event.target.value)}
+              disabled={selectingPage || !!busy} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+              {pages.map((page) => (
+                <option key={page.id} value={page.id}>
+                  {page.name}{page.instagram?.username ? " · @" + page.instagram.username : " · لا يوجد Instagram مرتبط"}
+                </option>
+              ))}
+            </select>
+            {selectingPage && <p className="mt-2 text-xs text-emerald-700">جارٍ حفظ الاختيار...</p>}
+          </section>
+        )}
 
         <section className="mt-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
           <h2 className="text-xl font-black">اختيار الفيديو</h2>
