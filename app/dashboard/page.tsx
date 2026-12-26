@@ -43,6 +43,7 @@ export default function DashboardPage() {
   const [authState, setAuthState] = useState<"loading" | "signed-in" | "signed-out" | "unavailable">("loading");
   const [authMessage, setAuthMessage] = useState("");
   const [accountName, setAccountName] = useState("حسابي");
+  const [connections, setConnections] = useState({ youtube: false, meta: false });
   const [settings, setSettings] = useState({
     display_name: "",
     locale: "ar",
@@ -67,6 +68,12 @@ export default function DashboardPage() {
         if (!active) return;
         setAccountName(account.username || "حسابي");
         setAuthState("signed-in");
+
+        const connectionResponse = await fetch("/api/connection-status", { credentials: "same-origin", cache: "no-store" });
+        if (connectionResponse.ok) {
+          const connectionStatus = await connectionResponse.json();
+          if (active) setConnections({ youtube: connectionStatus.youtube === true, meta: connectionStatus.meta === true });
+        }
 
         const settingsResponse = await fetch("/api/studio/settings", { credentials: "same-origin", cache: "no-store" });
         if (settingsResponse.ok) {
@@ -189,7 +196,7 @@ export default function DashboardPage() {
               <SectionTitle eyebrow="أهلاً بك في نسمات" title="كل محتواك في مكان واحد." description="نظرة سريعة على مكتبة المحتوى وجدول النشر وحساباتك." action={<a href="/dashboard/create" className="rounded-xl bg-forest px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#12563c]">＋ إنشاء فيديو قرآني</a>} />
               <div className="mb-7 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs leading-6 text-emerald-900">يمكنك إنشاء فيديو مخصص من استوديو القرآن، ثم معاينته في مكتبتك الخاصة. يتطلب التشغيل ربط محرك الرندر ومخزن الوسائط بخدمة الحسابات.</div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {[{ label: "إجمالي المقاطع", value: String(videos.length), note: "في مكتبة المعاينة", icon: "▤" }, { label: "منشورات منشورة", value: String(videos.filter(v => v.status === "منشور").length), note: "حالة تجريبية", icon: "✓" }, { label: "في جدول النشر", value: String(videos.filter(v => v.status === "مجدول").length), note: "بانتظار الربط", icon: "◷" }, { label: "الحسابات المرتبطة", value: "0", note: "لم يتم ربط أي حساب", icon: "◎" }].map((stat) => <div key={stat.label} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-slate-500">{stat.label}</span><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mint text-lg text-forest">{stat.icon}</span></div><p className="mt-4 text-3xl font-black tabular-nums">{stat.value}</p><p className="mt-1 text-xs text-slate-400">{stat.note}</p></div>)}
+                {[{ label: "إجمالي المقاطع", value: String(videos.length), note: "في مكتبة المعاينة", icon: "▤" }, { label: "منشورات منشورة", value: String(videos.filter(v => v.status === "منشور").length), note: "حالة تجريبية", icon: "✓" }, { label: "في جدول النشر", value: String(videos.filter(v => v.status === "مجدول").length), note: "بانتظار الربط", icon: "◷" }, { label: "الحسابات المرتبطة", value: String(Number(connections.youtube) + (connections.meta ? 2 : 0)), note: connections.youtube || connections.meta ? "تم تحميل حالة الربط المحفوظة" : "لم يتم ربط أي حساب", icon: "◎" }].map((stat) => <div key={stat.label} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm text-slate-500">{stat.label}</span><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mint text-lg text-forest">{stat.icon}</span></div><p className="mt-4 text-3xl font-black tabular-nums">{stat.value}</p><p className="mt-1 text-xs text-slate-400">{stat.note}</p></div>)}
               </div>
               <div className="mt-8 grid gap-6 xl:grid-cols-[1.55fr_1fr]">
                 <div className="rounded-2xl border border-slate-100 bg-white p-5 sm:p-6">
@@ -223,17 +230,17 @@ export default function DashboardPage() {
                     <div className="flex items-start gap-4">
                       <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black ${p.tone}`}>{p.icon}</span>
                       <div className="flex-1"><h2 className="font-black">{p.name}</h2><p className="mt-1 text-xs text-slate-400">{p.subtitle}</p></div>
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-500">{p.name === "YouTube" || p.name === "Facebook" ? "ربط متاح" : p.name === "TikTok" ? "إدارة متاحة" : "قريباً"}</span>
+                      <span className={`rounded-full px-3 py-1 text-[10px] font-bold ${((p.name === "YouTube" && connections.youtube) || ((p.name === "Facebook" || p.name === "Instagram") && connections.meta)) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{p.name === "YouTube" && connections.youtube ? "متصل" : (p.name === "Facebook" || p.name === "Instagram") && connections.meta ? "متصل" : p.name === "YouTube" || p.name === "Facebook" ? "ربط متاح" : p.name === "TikTok" ? "إدارة متاحة" : "قريباً"}</span>
                     </div>
                     <p className="mt-5 text-sm leading-7 text-slate-500">
                       {p.name === "YouTube" ? "اربط قناتك عبر Google، واختر فيديو من مكتبتك ثم وافق على رفعه يدوياً." : p.name === "TikTok" ? "إدارة ربط TikTok والنشر المباشر مع تأكيد مستقل لكل فيديو." : p.name === "Facebook" ? "اربط صفحة Facebook عبر Meta OAuth. يشمل التفويض أيضاً صلاحيات حساب Instagram الاحترافي المرتبط بالصفحة." : "اربط حساب Instagram الاحترافي من خلال تفويض Meta المشترك."}
                     </p>
                     {p.name === "YouTube" ? (
-                      <a href="/dashboard/youtube" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">ربط وإدارة قناة YouTube</a>
+                      <a href="/dashboard/youtube" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.youtube ? "إدارة قناة YouTube المتصلة" : "ربط وإدارة قناة YouTube"}</a>
                     ) : p.name === "TikTok" ? (
                       <a href="/tiktok" className="mt-4 block w-full rounded-xl border border-forest/20 py-3 text-center text-xs font-bold text-forest hover:bg-mint">إدارة TikTok</a>
                     ) : p.name === "Facebook" || p.name === "Instagram" ? (
-                      <a href="/connect/meta" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">ربط {p.name} عبر Meta</a>
+                      <a href="/connect/meta" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.meta ? "إعادة ربط " + p.name : "ربط " + p.name + " عبر Meta"}</a>
                     ) : (
                       <button onClick={() => setNotice(`ربط ${p.name} غير متاح بعد؛ سيُفعّل بعد إعداد OAuth واختبار صلاحيات النشر.`)} className="mt-4 w-full rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-400">قريباً</button>
                     )}
