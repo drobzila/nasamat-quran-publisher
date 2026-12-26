@@ -304,6 +304,7 @@ export default function CreateVideoPage() {
                     {connectionNotice && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-800">{connectionNotice} {pollFailures > 1 ? `(محاولة تحديث رقم ${pollFailures})` : ""}</p>}
                     <p className="mt-3 break-all text-[10px] text-slate-400">معرّف المهمة: {job.id}</p>
                     {job.status === "failed" && <p className="mt-3 rounded-xl bg-red-50 p-3 text-xs leading-6 text-red-700">{job.error_message || "تعذر إنشاء الفيديو."}</p>}
+                    {job.error_message && job.status !== "failed" && <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-800">{job.error_message} سنحاول حفظ الفيديو تلقائياً دون إعادة إنشاء المشاهد.</p>}
                     {job.status === "ready" && <p className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs leading-6 text-emerald-800">اكتمل الفيديو وحُفظ في مكتبتك الخاصة. راجعه قبل تنزيله أو استخدامه على أي منصة.</p>}
                   </div>
                 )}
