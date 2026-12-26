@@ -315,6 +315,19 @@ export default function CreateVideoPage() {
                 <video key={asset.id} controls playsInline preload="metadata" className="mt-4 aspect-[9/16] max-h-[560px] w-full rounded-2xl bg-black" src={"/api/studio/media/" + encodeURIComponent(asset.id) + "/download"} />
                 <p className="mt-3 break-words text-sm font-bold">{asset.filename}</p>
                 <p className="mt-1 text-xs text-slate-400">{(asset.size_bytes / (1024 * 1024)).toFixed(1)} MB · {asset.width || 1080}×{asset.height || 1920}</p>
+                {asset.duration_ms != null && (() => {
+                  const seconds = Math.round(asset.duration_ms / 1000);
+                  return (
+                    <div className={`mt-3 rounded-xl border px-4 py-3 ${seconds >= 60 ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-100 bg-emerald-50 text-emerald-900"}`}>
+                      <p className="text-sm font-black">مدة الفيديو الفعلية: {seconds} ثانية</p>
+                      <p className="mt-1 text-xs leading-6">
+                        {seconds >= 60
+                          ? "هذه المدة تتجاوز دقيقة. ننصحك بتقصير المقطع إلى أقل من 60 ثانية إذا كان الهدف نشره كفيديو قصير (Short/Reel)، مع اختيار آيات أقل عند الحاجة."
+                          : "ممتاز! المدة أقل من دقيقة، وهي مناسبة أكثر لمقطع قصير وسهل المشاهدة."}
+                      </p>
+                    </div>
+                  );
+                })()}
                 <a href={"/api/studio/media/" + encodeURIComponent(asset.id) + "/download"} download className="mt-4 block rounded-xl border border-emerald-800/20 px-4 py-3 text-center text-sm font-bold text-emerald-800">تنزيل الفيديو</a>
                 <a href="/dashboard" className="mt-2 block rounded-xl bg-emerald-800 px-4 py-3 text-center text-sm font-bold text-white">العودة إلى المكتبة</a>
               </section>}
