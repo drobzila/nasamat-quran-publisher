@@ -1,5 +1,6 @@
 "use client";
 
+import NasamatLoader from "../../components/NasamatLoader";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Section = "overview" | "library" | "calendar" | "accounts" | "analytics" | "settings";
@@ -155,7 +156,7 @@ export default function DashboardPage() {
   const currentLabel = navItems.find((item) => item.id === active)?.label ?? "نظرة عامة";
 
   if (authState === "loading") {
-    return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] p-6"><p className="rounded-2xl bg-white px-6 py-5 text-sm font-bold text-slate-600 shadow-sm">جارٍ التحقق من حسابك...</p></main>;
+    return <NasamatLoader fullScreen title="جارٍ التحقق من حسابك" message="نجهّز مساحة العمل ونتأكد من اتصال حسابك بأمان." variant="orbit" />;
   }
   if (authState === "signed-out") {
     return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f6f8f5] p-6"><section className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-sm"><h1 className="text-2xl font-black">سجّل الدخول إلى نسمات ستوديو</h1><p className="mt-3 text-sm leading-7 text-slate-500">لوحة العمل مخصصة لحسابك. سجّل الدخول أو أنشئ حساباً مجانياً للمتابعة.</p><div className="mt-6 flex gap-3"><a href="/login" className="flex-1 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white">تسجيل الدخول</a><a href="/register" className="flex-1 rounded-xl border border-emerald-800/20 px-4 py-3 text-sm font-bold text-emerald-800">حساب جديد</a></div></section></main>;
