@@ -14,6 +14,8 @@ type RenderJob = {
   id: string;
   status: "queued" | "rendering" | "uploading" | "ready" | "failed" | "cancelled";
   progress: number;
+  stage?: string;
+  message?: string;
   options: { surah: number; ayah_start: number; ayah_end: number };
   output_asset_id?: string | null;
   error_message?: string | null;
@@ -45,6 +47,7 @@ const statusNames: Record<RenderJob["status"], string> = {
 };
 
 function jobMessage(job: RenderJob) {
+  if (job.message) return job.message;
   if (job.status === "queued") return "تم استلام طلبك. سيبدأ المحرك العمل عليه عندما يصبح دوره متاحاً.";
   if (job.status === "rendering") return "يجري بناء المشاهد القرآنية وتجهيز الصورة والتلاوة. قد تستغرق هذه المرحلة بعض الوقت؛ يمكنك البقاء هنا أو العودة لاحقاً.";
   if (job.status === "uploading") return "اكتمل إنشاء الفيديو، ويجري الآن نقله إلى مكتبتك الخاصة والتحقق من حفظه.";
@@ -282,7 +285,7 @@ export default function CreateVideoPage() {
                   <div className="mt-5">
                     <div className="flex items-center justify-between gap-3"><span className="text-sm font-bold">{statusNames[job.status]}</span><span className="text-sm font-black tabular-nums">{job.progress}%</span></div>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-l from-[#d5aa4f] to-[#176b4e] transition-all duration-700" style={{ width: job.progress + "%" }} /></div>
-                    <p className="mt-3 rounded-xl border border-[#e8eee9] bg-[#f7f9f6] px-3 py-3 text-xs leading-6 text-[#496254]">{jobMessage(job)}</p>\n                    {["queued", "rendering", "uploading"].includes(job.status) && <NasamatLoader compact title={statusNames[job.status]} message={jobMessage(job)} variant="book" />}
+                    <p className="mt-3 rounded-xl border border-[#e8eee9] bg-[#f7f9f6] px-3 py-3 text-xs leading-6 text-[#496254]">{jobMessage(job)}</p>\\n                    <p className="mt-2 text-[11px] font-bold text-[#98752e]">{({preparing_audio:"المرحلة: تجهيز التلاوة",rendering_scene:"المرحلة: بناء المشهد القرآني",encoding_video:"المرحلة: ترميز الفيديو",validating_video:"المرحلة: فحص الملف النهائي",uploading:"المرحلة: الحفظ في المكتبة",completed:"اكتمل الحفظ"} as Record<string,string>)[job.stage || ""] || "المرحلة: بدء المهمة"}</p>\n                    {["queued", "rendering", "uploading"].includes(job.status) && <NasamatLoader compact title={statusNames[job.status]} message={jobMessage(job)} variant="book" />}
                     <div className="mt-4 space-y-3">
                       {[{ title: "استلام طلبك", detail: "تم تسجيل إعدادات الفيديو", step: 0 }, { title: "إنشاء المشاهد والتلاوة", detail: "يعالج محرك القرآن التصميم والصوت", step: 1 }, { title: "حفظ الفيديو", detail: "نقل الملف والتحقق من وجوده في المكتبة", step: 2 }].map((item) => {
                         const currentStage = jobStage(job);
