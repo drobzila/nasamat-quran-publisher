@@ -440,3 +440,59 @@ a { color: inherit; text-decoration: none; }
   .dashboard-section-eyebrow { gap:8px; }
   .dashboard-title-mark { width:31px; height:31px; }
 }
+
+
+/* Nasamat animated waiting states */
+@keyframes nasamatBookFloat { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1deg); } }
+@keyframes nasamatPageTurn { 0%,15% { transform: perspective(260px) rotateY(0deg); opacity:.88; } 65%,100% { transform: perspective(260px) rotateY(-66deg); opacity:.12; } }
+@keyframes nasamatOrbit { to { transform: rotate(360deg); } }
+@keyframes nasamatLoaderPulse { 0%,100% { opacity:.45; transform:scale(.92); } 50% { opacity:1; transform:scale(1.08); } }
+@keyframes nasamatLoaderDot { 0%,80%,100% { transform:translateY(0); opacity:.35; } 40% { transform:translateY(-5px); opacity:1; } }
+.nasamat-loader {
+  display:flex; align-items:center; justify-content:center; gap:18px;
+  width:100%; margin:22px auto; padding:20px;
+  border:1px solid rgba(207,174,98,.25); border-radius:22px;
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(246,249,243,.96));
+  box-shadow:0 12px 34px rgba(12,48,34,.055);
+  color:#173629; text-align:center;
+}
+.nasamat-loader-screen {
+  position:fixed; z-index:1000; inset:0; display:flex; flex-direction:column;
+  gap:10px; width:auto; min-height:100dvh; margin:0; padding:28px;
+  border:0; border-radius:0;
+  background:radial-gradient(ellipse at 50% 42%,rgba(226,211,169,.28),transparent 38%),rgba(246,249,244,.97);
+  backdrop-filter:blur(12px);
+}
+.nasamat-loader-art { display:grid; place-items:center; width:126px; height:104px; flex:0 0 auto; }
+.nasamat-book-svg { width:100%; height:100%; overflow:visible; animation:nasamatBookFloat 3.2s ease-in-out infinite; filter:drop-shadow(0 9px 13px rgba(13,61,43,.14)); }
+.nasamat-book-cover { fill:#0b3a2b; stroke:#c9a957; stroke-width:2; }
+.nasamat-book-cover-right { fill:#12513a; }
+.nasamat-book-spine { stroke:#e5c879; stroke-width:2.2; }
+.nasamat-book-lines { stroke:#e7d49c; stroke-width:1.5; stroke-linecap:round; opacity:.8; }
+.nasamat-book-spark { stroke:#caa958; stroke-width:2; stroke-linecap:round; animation:nasamatLoaderPulse 2s ease-in-out infinite; }
+.nasamat-book-glow { fill:#d9bd73; opacity:.12; filter:blur(8px); }
+.nasamat-page-turn { fill:#f5e9c7; stroke:#d5b968; stroke-width:1.2; transform-origin:91px 72px; animation:nasamatPageTurn 2.8s ease-in-out infinite alternate; }
+.nasamat-orbit-rings { position:relative; display:grid; place-items:center; width:88px; height:88px; }
+.nasamat-orbit-rings span { position:absolute; inset:0; border:2px solid transparent; border-top-color:#c9a957; border-bottom-color:rgba(23,107,78,.28); border-radius:50%; animation:nasamatOrbit 2.2s linear infinite; }
+.nasamat-orbit-rings span:nth-child(2) { inset:9px; border-top-color:#176b4e; border-bottom-color:rgba(201,169,87,.25); animation-duration:1.6s; animation-direction:reverse; }
+.nasamat-orbit-rings span:nth-child(3) { inset:18px; border-right-color:#c9a957; animation-duration:3.1s; }
+.nasamat-orbit-rings img { width:37px; height:37px; object-fit:contain; animation:nasamatLoaderPulse 2s ease-in-out infinite; }
+.nasamat-loader-copy { min-width:0; }
+.nasamat-loader-title { margin:0; color:#103a2b; font-size:15px; font-weight:900; }
+.nasamat-loader-message { max-width:420px; margin:6px auto 0; color:#75867b; font-size:12px; line-height:1.9; }
+.nasamat-loader-dots { display:inline-flex; align-items:center; gap:5px; margin-top:9px; }
+.nasamat-loader-dots i { width:5px; height:5px; border-radius:50%; background:#c29b4b; animation:nasamatLoaderDot 1s ease-in-out infinite; }
+.nasamat-loader-dots i:nth-child(2) { animation-delay:.15s; }
+.nasamat-loader-dots i:nth-child(3) { animation-delay:.3s; }
+.nasamat-loader-compact { justify-content:flex-start; gap:12px; margin:16px 0 0; padding:12px 14px; border-radius:15px; box-shadow:none; background:#fbfcf8; }
+.nasamat-loader-compact .nasamat-loader-art { width:66px; height:56px; }
+.nasamat-loader-compact .nasamat-loader-title { font-size:12px; }
+.nasamat-loader-compact .nasamat-loader-dots { margin-top:4px; }
+@media (max-width:640px) {
+  .nasamat-loader:not(.nasamat-loader-screen) { flex-direction:column; gap:8px; }
+  .nasamat-loader-compact { flex-direction:row; }
+  .nasamat-loader-screen .nasamat-loader-art { width:112px; height:94px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nasamat-loader *, .nasamat-loader *::before, .nasamat-loader *::after { animation:none !important; }
+}
