@@ -165,12 +165,12 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f6f8f5] text-ink" dir="rtl">
+    <main className="nasamat-dashboard min-h-screen bg-[#f6f8f5] text-ink" dir="rtl">
       <div className="flex min-h-screen">
         {mobileNav && <button aria-label="إغلاق القائمة" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-slate-950/30 lg:hidden" />}
-        <aside className={`fixed inset-y-0 right-0 z-40 flex w-72 flex-col border-l border-slate-100 bg-white px-5 py-6 transition-transform lg:static lg:translate-x-0 ${mobileNav ? "translate-x-0" : "translate-x-full lg:translate-x-0"}`}>
+        <aside className={`dashboard-sidebar fixed inset-y-0 right-0 z-40 flex w-72 flex-col border-l border-slate-100 bg-white px-5 py-6 transition-transform lg:static lg:translate-x-0 ${mobileNav ? "translate-x-0" : "translate-x-full lg:translate-x-0"}`}>
           <a href="/" className="mb-9 flex items-center gap-3 px-2">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest text-xl font-black text-white shadow-sm">ن</span>
+            <span className="dashboard-brand-mark"><img src="/nasamat-icon.png" alt="" /></span>
             <span><span className="block text-lg font-black">نسمات</span><span className="text-xs text-slate-400">مساحة صُنّاع القرآن</span></span>
           </a>
           <p className="mb-3 px-3 text-[11px] font-bold text-slate-400">مساحة العمل</p>
@@ -191,7 +191,7 @@ export default function DashboardPage() {
         </aside>
 
         <section className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex h-[76px] items-center justify-between border-b border-slate-100 bg-white/90 px-4 backdrop-blur sm:px-8">
+          <header className="dashboard-topbar sticky top-0 z-20 flex h-[76px] items-center justify-between border-b border-slate-100 bg-white/90 px-4 backdrop-blur sm:px-8">
             <div className="flex items-center gap-3">
               <button onClick={() => setMobileNav(true)} className="rounded-xl border border-slate-200 px-3 py-2 text-lg lg:hidden" aria-label="فتح القائمة">☰</button>
               <div><p className="text-[11px] text-slate-400">مساحة العمل / {currentLabel}</p><p className="mt-1 text-sm font-black">{currentLabel}</p></div>
@@ -203,7 +203,7 @@ export default function DashboardPage() {
             </div>
           </header>
 
-          <div className="mx-auto max-w-[1440px] p-4 sm:p-8">
+          <div className="dashboard-content mx-auto max-w-[1440px] p-4 sm:p-8">
             {notice && <div role="status" className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><span>{notice}</span><button onClick={() => setNotice("")} className="font-bold">إغلاق</button></div>}
 
             {active === "overview" && <>
@@ -295,7 +295,7 @@ export default function DashboardPage() {
                 <div className="flex flex-col justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center"><p className="text-xs leading-6 text-slate-400">لا يتم تفعيل النشر التلقائي أو جدولة النشر من هذه الإعدادات.</p><button disabled={savingSettings} className="rounded-xl bg-forest px-6 py-3 text-sm font-bold text-white disabled:opacity-50">{savingSettings ? "جارٍ الحفظ..." : "حفظ الإعدادات"}</button></div>
               </form>
             </>}
-            <footer className="mt-10 border-t border-slate-200/70 pt-5 text-center text-[11px] text-slate-400">نسمات للنشر · نسخة واجهة تجريبية · جميع البيانات المعروضة أمثلة غير حقيقية</footer>
+            <footer className="dashboard-footer mt-10 border-t border-slate-200/70 pt-5 text-center text-[11px] text-slate-400">نسمات للنشر · نسخة واجهة تجريبية · جميع البيانات المعروضة أمثلة غير حقيقية</footer>
           </div>
         </section>
       </div>
