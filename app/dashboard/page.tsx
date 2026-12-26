@@ -44,6 +44,9 @@ export default function DashboardPage() {
   const [authMessage, setAuthMessage] = useState("");
   const [accountName, setAccountName] = useState("حسابي");
   const [connections, setConnections] = useState({ youtube: false, meta: false });
+  const [socialStats, setSocialStats] = useState<any>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsError, setStatsError] = useState("");
   const [settings, setSettings] = useState({
     display_name: "",
     locale: "ar",
@@ -73,6 +76,17 @@ export default function DashboardPage() {
         if (connectionResponse.ok) {
           const connectionStatus = await connectionResponse.json();
           if (active) setConnections({ youtube: connectionStatus.youtube === true, meta: connectionStatus.meta === true });
+        }
+        try {
+          if (active) setStatsLoading(true);
+          const statsResponse = await fetch("/api/social-stats", { credentials: "same-origin", cache: "no-store" });
+          const statsPayload = await statsResponse.json();
+          if (!statsResponse.ok) throw new Error(statsPayload.error || "تعذر تحميل إحصائيات الحسابات.");
+          if (active) setSocialStats(statsPayload);
+        } catch (error) {
+          if (active) setStatsError(error instanceof Error ? error.message : "تعذر تحميل الإحصائيات.");
+        } finally {
+          if (active) setStatsLoading(false);
         }
 
         const settingsResponse = await fetch("/api/studio/settings", { credentials: "same-origin", cache: "no-store" });
@@ -224,6 +238,8 @@ export default function DashboardPage() {
 
             {active === "accounts" && <>
               <SectionTitle eyebrow="الاتصال بالمنصات" title="حساباتك الاجتماعية" description="اربط قنواتك من صفحات التفويض الرسمية، وراجع كل فيديو قبل نشره." />
+              {statsLoading && <p className="mb-4 text-xs text-slate-400">جارٍ تحميل بيانات الحسابات من المنصات...</p>}
+              {statsError && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800">{statsError} — حالة الربط المحفوظة لا تتأثر بهذا الخطأ.</p>}
               <div className="grid gap-4 md:grid-cols-2">
                 {platforms.map(p => (
                   <div key={p.name} className="rounded-2xl border border-slate-100 bg-white p-6">
@@ -232,6 +248,9 @@ export default function DashboardPage() {
                       <div className="flex-1"><h2 className="font-black">{p.name}</h2><p className="mt-1 text-xs text-slate-400">{p.subtitle}</p></div>
                       <span className={`rounded-full px-3 py-1 text-[10px] font-bold ${((p.name === "YouTube" && connections.youtube) || ((p.name === "Facebook" || p.name === "Instagram") && connections.meta)) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{p.name === "YouTube" && connections.youtube ? "متصل" : (p.name === "Facebook" || p.name === "Instagram") && connections.meta ? "متصل" : p.name === "YouTube" || p.name === "Facebook" ? "ربط متاح" : p.name === "TikTok" ? "إدارة متاحة" : "قريباً"}</span>
                     </div>
+                    {p.name === "YouTube" && socialStats?.youtube?.connected && <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-6"><p className="font-bold text-ink">{socialStats.youtube.name || "قناة YouTube"}</p><p className="text-slate-500">المشتركون: {socialStats.youtube.subscribers == null ? "مخفي" : Number(socialStats.youtube.subscribers).toLocaleString("ar")} · المشاهدات: {Number(socialStats.youtube.views || 0).toLocaleString("ar")} · الفيديوهات: {Number(socialStats.youtube.videos || 0).toLocaleString("ar")}</p></div>}
+                    {p.name === "Facebook" && socialStats?.facebook?.connected && <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-6"><p className="font-bold text-ink">{socialStats.facebook.name || "صفحة Facebook"}</p><p className="text-slate-500">المتابعون: {socialStats.facebook.followers == null ? "غير متاح" : Number(socialStats.facebook.followers).toLocaleString("ar")}</p></div>}
+                    {p.name === "Instagram" && socialStats?.instagram?.connected && <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-6"><p className="font-bold text-ink">@{socialStats.instagram.name || "Instagram"}</p><p className="text-slate-500">المتابعون: {Number(socialStats.instagram.followers || 0).toLocaleString("ar")} · المنشورات: {Number(socialStats.instagram.posts || 0).toLocaleString("ar")}</p></div>}
                     <p className="mt-5 text-sm leading-7 text-slate-500">
                       {p.name === "YouTube" ? "اربط قناتك عبر Google، واختر فيديو من مكتبتك ثم وافق على رفعه يدوياً." : p.name === "TikTok" ? "إدارة ربط TikTok والنشر المباشر مع تأكيد مستقل لكل فيديو." : p.name === "Facebook" ? "اربط صفحة Facebook عبر Meta OAuth. يشمل التفويض أيضاً صلاحيات حساب Instagram الاحترافي المرتبط بالصفحة." : "اربط حساب Instagram الاحترافي من خلال تفويض Meta المشترك."}
                     </p>
@@ -251,7 +270,10 @@ export default function DashboardPage() {
             
             {active === "analytics" && <>
               <SectionTitle eyebrow="الأداء" title="تحليلات المحتوى" description="ستعرض هذه المساحة أداء منشوراتك بعد ربط المنصات واستيراد الإحصاءات." />
-              <div className="grid gap-4 sm:grid-cols-3">{["المشاهدات","التفاعل","نمو الجمهور"].map((label) => <div key={label} className="rounded-2xl border border-slate-100 bg-white p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-4 text-3xl font-black">—</p><p className="mt-2 text-xs text-slate-400">لا توجد بيانات متصلة بعد</p></div>)}</div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {[{label:"مشاهدات YouTube",value:socialStats?.youtube?.connected ? Number(socialStats.youtube.views || 0).toLocaleString("ar") : "—",note:socialStats?.youtube?.connected ? "إجمالي مشاهدات القناة" : "لا توجد قناة متصلة"},{label:"متابعو Instagram",value:socialStats?.instagram?.connected ? Number(socialStats.instagram.followers || 0).toLocaleString("ar") : "—",note:socialStats?.instagram?.connected ? "عدد المتابعين الحالي" : "لا يوجد حساب متصل"},{label:"متابعو Facebook",value:socialStats?.facebook?.connected ? Number(socialStats.facebook.followers || 0).toLocaleString("ar") : "—",note:socialStats?.facebook?.connected ? "متابعو الصفحة" : "لا توجد صفحة متصلة"}].map((stat) => <div key={stat.label} className="rounded-2xl border border-slate-100 bg-white p-5"><p className="text-sm text-slate-500">{stat.label}</p><p className="mt-4 text-3xl font-black tabular-nums">{statsLoading ? "…" : stat.value}</p><p className="mt-2 text-xs text-slate-400">{stat.note}</p></div>)}
+              </div>
+              <p className="mt-3 text-xs text-slate-400">آخر تحديث: {socialStats?.updatedAt ? new Date(socialStats.updatedAt).toLocaleString("ar") : "لم تُحمّل البيانات بعد"}</p>
               <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-8 text-center"><div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-mint text-2xl text-forest">▥</div><h2 className="mt-5 text-lg font-black">ستظهر إحصاءاتك هنا</h2><p className="mx-auto mt-2 max-w-md text-sm leading-7 text-slate-500">بعد ربط الحسابات ومنح أذونات التحليلات، سنعرض مقارنة الأداء واتجاهات المشاهدة والتفاعل دون اختلاق بيانات.</p></div>
             </>}
 
