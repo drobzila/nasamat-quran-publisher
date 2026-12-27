@@ -271,7 +271,7 @@ export default function DashboardPage() {
                     ) : p.name === "TikTok" ? (
                       <a href="/tiktok" className="mt-4 block w-full rounded-xl border border-forest/20 py-3 text-center text-xs font-bold text-forest hover:bg-mint">إدارة TikTok</a>
                     ) : p.name === "Instagram" ? (
-                      <a href="/connect/instagram" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.instagram ? "إعادة ربط Instagram" : "ربط Instagram عبر Unified Login"}</a>
+                      <a href="/connect/meta" className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.instagram ? "إعادة ربط Instagram" : "ربط Instagram عبر Facebook Login"}</a>
                     ) : p.name === "Facebook" ? (
                       <a href={connections.meta ? "/dashboard/meta" : "/connect/meta"} className="mt-4 block w-full rounded-xl bg-forest py-3 text-center text-xs font-bold text-white hover:bg-[#12563c]">{connections.meta ? "إدارة صفحة Facebook المتصلة" : "ربط Facebook عبر Meta"}</a>
                     ) : (
