@@ -59,6 +59,12 @@ export default function DashboardPage() {
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
+    const connected = new URLSearchParams(window.location.search).get("connected");
+    if (connected === "meta-pending") setNotice("اكتمل تسجيل الدخول إلى Meta واستلمنا بيانات صفحاتك وحسابات Instagram. طلبك الآن قيد مراجعة مسؤول نسمات، ولن يتم تفعيل الربط قبل الموافقة.");
+    else if (connected === "meta") setNotice("تم ربط حساب Meta بنجاح.");
+  }, []);
+
+  useEffect(() => {
     let active = true;
     async function loadAccount() {
       try {
