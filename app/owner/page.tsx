@@ -14,6 +14,7 @@ type RequestRow = {
   created_at: number;
   updated_at: number;
   meta: { pages?: MetaPage[]; error?: string } | null;
+  instagram: { accounts?: { id: string; username: string | null }[]; error?: string } | null;
 };
 
 export default function OwnerDashboard() {
@@ -93,7 +94,8 @@ export default function OwnerDashboard() {
             <div className="mt-4 divide-y">
               {rows.map((row) => {
                 const pages = row.meta?.pages || [];
-                const hasAccountDetails = pages.length > 0;
+                const instagramAccounts = row.instagram?.accounts || [];
+                const hasAccountDetails = pages.length > 0 || instagramAccounts.length > 0;
                 return (
                   <article key={row.user_id} className="py-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -108,7 +110,7 @@ export default function OwnerDashboard() {
                           <button
                             disabled={busy === row.user_id || !hasAccountDetails}
                             onClick={() => decide(row.user_id, "approved")}
-                            title={!hasAccountDetails ? "ينبغي أن يكمل المستخدم تسجيل الدخول إلى Meta أولاً" : "الموافقة وتفعيل الحساب"}
+                            title={!hasAccountDetails ? "ينبغي أن يكمل المستخدم تسجيل الدخول إلى Facebook أو Instagram أولاً" : "الموافقة وتفعيل الحسابات"}
                             className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
                           >موافقة وتفعيل</button>
                           <button
@@ -127,20 +129,38 @@ export default function OwnerDashboard() {
                       ) : !hasAccountDetails ? (
                         <p className="mt-2 text-sm text-amber-700">لم يكمل المستخدم تسجيل الدخول أو لم يوافق على صلاحيات Meta بعد.</p>
                       ) : (
-                        <ul className="mt-2 space-y-2">
-                          {pages.map((page) => (
-                            <li key={page.id} className="text-sm">
-                              <span className="font-semibold">Facebook:</span> {page.name}
-                              <span className="mr-2 text-xs text-slate-500">({page.id})</span>
-                              {page.instagram && (
-                                <p className="mr-4 mt-1 text-sm text-slate-700">
-                                  <span className="font-semibold">Instagram:</span> {page.instagram.username ? "@" + page.instagram.username : "حساب مرتبط"}
-                                  <span className="mr-2 text-xs text-slate-500">({page.instagram.id})</span>
-                                </p>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
+                        <div className="mt-2 space-y-3">
+                          {pages.length > 0 && (
+                            <ul className="space-y-2">
+                              {pages.map((page) => (
+                                <li key={page.id} className="text-sm">
+                                  <span className="font-semibold">Facebook:</span> {page.name}
+                                  <span className="mr-2 text-xs text-slate-500">({page.id})</span>
+                                  {page.instagram && (
+                                    <p className="mr-4 mt-1 text-sm text-slate-700">
+                                      <span className="font-semibold">Instagram المرتبط:</span> {page.instagram.username ? "@" + page.instagram.username : "حساب مرتبط"}
+                                      <span className="mr-2 text-xs text-slate-500">({page.instagram.id})</span>
+                                    </p>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {instagramAccounts.length > 0 && (
+                            <div className="border-t border-slate-200 pt-3">
+                              <p className="text-sm font-semibold">Instagram عبر Unified Login</p>
+                              <ul className="mt-2 space-y-1">
+                                {instagramAccounts.map((account) => (
+                                  <li key={account.id} className="text-sm text-slate-700">
+                                    {account.username ? "@" + account.username : "حساب Instagram"}
+                                    <span className="mr-2 text-xs text-slate-500">({account.id})</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {row.instagram?.error && <p className="text-sm text-rose-700">{row.instagram.error}</p>}
+                        </div>
                       )}
                     </div>
                   </article>
