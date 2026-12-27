@@ -13,7 +13,7 @@ export default function LoginPage() {
       <section className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-7 shadow-sm sm:p-9">
         <a href="/" className="text-sm font-black text-emerald-800">نسمات ستوديو</a>
         <h1 className="mt-7 text-2xl font-black">تسجيل الدخول</h1>
-        <p className="mt-2 text-sm leading-7 text-slate-500">ادخل إلى مساحة العمل الخاصة بك لإدارة إعدادات الاستوديو.</p>
+        <p className="mt-2 text-sm leading-7 text-slate-500">ادخل باسم المستخدم وكلمة المرور. سيتم توجيه مسؤول المنصة تلقائياً إلى لوحة الإدارة.</p>
         {error && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{error === "1" ? "اسم المستخدم أو كلمة المرور غير صحيحين." : "تعذر إتمام العملية. تحقق من البيانات وحاول مجدداً."}</p>}
         <form action="/api/studio/auth/login" method="post" className="mt-7 space-y-4">
           <label className="block text-sm font-bold">اسم المستخدم
