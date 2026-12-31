@@ -266,8 +266,8 @@ export default function TikTokPublisherPage() {
               <strong>طريقة العمل المؤقتة:</strong> Upload to TikTok (Draft Upload). لا تتطلب تدقيق Direct Post، لكنها لا تنشر الفيديو مباشرة من نسمات.
             </div>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm leading-7">
-              <input type="checkbox" checked={consent} disabled={!connected || !file || busy}
-                onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-emerald-700" />
+              <input type="checkbox" checked={consent} disabled={busy}
+                onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-emerald-700" />
               <span>راجعت الفيديو وأوافق على رفعه إلى حساب TikTok المرتبط كمسودة ليكمل المستخدم مراجعته ونشره داخل TikTok.</span>
             </label>
             <button onClick={publishNow} disabled={!canPublish}
