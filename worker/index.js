@@ -65,6 +65,31 @@ async function handleLogout(request, env) {
   });
 }
 
+class TikTokApiError extends Error {
+  constructor(code, message, logId = null) {
+    super(message || code || "TikTok API request failed.");
+    this.name = "TikTokApiError";
+    this.code = code || "unknown";
+    this.logId = logId;
+  }
+}
+
+function creatorInfoErrorResponse(error) {
+  const code = error?.code || "creator_info_unavailable";
+  const retryable = code === "spam_risk_too_many_posts" ||
+    code === "reached_active_user_cap" || code === "rate_limit_exceeded";
+  const blocked = code === "spam_risk_user_banned_from_posting";
+  const status = retryable ? 429 : blocked ? 403 : 502;
+  const message = code === "spam_risk_too_many_posts"
+    ? "This TikTok account has reached its posting limit. Please try again later."
+    : code === "reached_active_user_cap"
+      ? "The app has reached its daily active creator limit. Please try again tomorrow."
+      : code === "spam_risk_user_banned_from_posting"
+        ? "TikTok currently does not allow this account to publish. No post was started."
+        : "TikTok creator permissions could not be loaded. Please refresh and try again.";
+  return jsonResponse({ success: false, error: code, message, log_id: error?.logId || null }, status);
+}
+
 async function queryCreatorInfo(accessToken) {
   const result = await fetch(
     "https://open.tiktokapis.com/v2/post/publish/creator_info/query/",
@@ -79,7 +104,11 @@ async function queryCreatorInfo(accessToken) {
   );
   const payload = await result.json();
   if (!result.ok || payload?.error?.code !== "ok" || !payload?.data) {
-    throw new Error("TikTok creator info request failed: " + (payload?.error?.code || "unknown"));
+    throw new TikTokApiError(
+      payload?.error?.code || "creator_info_unavailable",
+      payload?.error?.message || "TikTok creator info request failed.",
+      payload?.error?.log_id || payload?.error?.logid || null,
+    );
   }
   return payload.data;
 }
@@ -89,8 +118,13 @@ async function handleCreatorInfo(request, env) {
   if (!account) {
     return jsonResponse({ success: false, error: "TikTok account session expired. Reconnect the account." }, 401);
   }
-  const creator = await queryCreatorInfo(account.access_token);
-  return jsonResponse({ success: true, creator });
+  try {
+    const creator = await queryCreatorInfo(account.access_token);
+    return jsonResponse({ success: true, creator });
+  } catch (error) {
+    console.error("TikTok creator info unavailable:", { code: error?.code || "unknown", logId: error?.logId || null });
+    return creatorInfoErrorResponse(error);
+  }
 }
 
 async function handleDirectPost(request, env) {
@@ -148,7 +182,14 @@ async function handleDirectPost(request, env) {
     });
   }
 
-  const creator = await queryCreatorInfo(account.access_token);
+  let creator;
+  try {
+    // Refresh creator permissions immediately before every Direct Post attempt.
+    creator = await queryCreatorInfo(account.access_token);
+  } catch (error) {
+    console.error("TikTok posting blocked by creator info:", { code: error?.code || "unknown", logId: error?.logId || null });
+    return creatorInfoErrorResponse(error);
+  }
   const allowedPrivacy = Array.isArray(creator.privacy_level_options)
     ? creator.privacy_level_options : [];
   if (!allowedPrivacy.includes(privacyLevel)) {
@@ -216,11 +257,20 @@ async function handleDirectPost(request, env) {
       apiCode: initResult?.error?.code || "unknown",
       logId: initResult?.error?.log_id || null,
     });
+    const apiCode = initResult?.error?.code || "direct_post_initialization_failed";
+    const apiMessage = initResult?.error?.message || "TikTok rejected the post initialization.";
+    const retryable = apiCode === "spam_risk_too_many_posts" ||
+      apiCode === "reached_active_user_cap" || apiCode === "rate_limit_exceeded";
+    const blocked = apiCode === "spam_risk_user_banned_from_posting";
     return jsonResponse({
       success: false,
-      error: initResult?.error?.code || "TikTok Direct Post initialization failed.",
-      message: initResult?.error?.message || "TikTok rejected the post initialization.",
-    }, initResponse.status === 403 ? 403 : 502);
+      error: apiCode,
+      message: retryable
+        ? "TikTok has temporarily limited posting. Please try again later."
+        : blocked ? "TikTok currently does not allow this account to publish."
+          : apiMessage,
+      log_id: initResult?.error?.log_id || null,
+    }, retryable ? 429 : blocked ? 403 : initResponse.status === 403 ? 403 : 502);
   }
 
   const uploadResponse = await fetch(uploadUrl, {
@@ -307,11 +357,15 @@ async function handleDirectPostStatus(request, env) {
     }, 502);
   }
 
+  const publicPostIds = Array.isArray(payload?.data?.publicaly_available_post_id)
+    ? payload.data.publicaly_available_post_id
+    : [];
   return jsonResponse({
     success: true,
     status: payload?.data?.status || "unknown",
     fail_reason: payload?.data?.fail_reason || null,
-    publicaly_available_post_id: payload?.data?.publicaly_available_post_id || [],
+    publicaly_available_post_id: publicPostIds,
+    publicly_available_post_ids: publicPostIds,
   });
 }
 
