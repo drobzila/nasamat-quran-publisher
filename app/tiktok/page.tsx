@@ -32,6 +32,19 @@ const privacyLabels: Record<Visibility, string> = {
 };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function readApiJson(response: Response, operation: string) {
+  const body = await response.text();
+  if (!body.trim()) {
+    throw new Error(`${operation}: الخادم أعاد رداً فارغاً (HTTP ${response.status}). تحقق من نشر خدمة API واتصالها.`);
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    const contentType = response.headers.get("content-type") || "unknown";
+    throw new Error(`${operation}: رد الخادم ليس JSON صالحاً (HTTP ${response.status}، ${contentType}). قد تكون خدمة API غير متاحة أو لم يكتمل نشرها.`);
+  }
+}
+
 export default function TikTokPublisherPage() {
   const [creator, setCreator] = useState<CreatorInfo | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(true);
@@ -65,7 +78,7 @@ export default function TikTokPublisherPage() {
     setCreatorError("");
     try {
       const response = await fetch("/api/tiktok/creator-info", { cache: "no-store" });
-      const data = await response.json();
+      const data = await readApiJson(response, "TikTok creator settings");
       if (!response.ok || data.success !== true) {
         const message = data.message || data.error || "Unable to load TikTok creator information.";
         throw new Error(message);
@@ -104,7 +117,7 @@ export default function TikTokPublisherPage() {
       setLibraryLoading(true);
       try {
         const response = await fetch("/api/studio/media", { credentials: "same-origin", cache: "no-store" });
-        const data = await response.json();
+        const data = await readApiJson(response, "Nasamat video library");
         if (!response.ok) throw new Error(data.error || "تعذر تحميل مكتبة الفيديوهات.");
         if (active) setLibraryVideos(Array.isArray(data.media) ? data.media.filter((item: LibraryVideo) =>
           item.content_type === "video/mp4" || item.filename?.toLowerCase().endsWith(".mp4")) : []);
@@ -190,7 +203,7 @@ export default function TikTokPublisherPage() {
     setNotice("Signing out of TikTok...");
     try {
       const response = await fetch("/api/tiktok/logout", { method: "POST", cache: "no-store" });
-      const result = await response.json();
+      const result = await readApiJson(response, "TikTok logout");
       if (!response.ok || result.success !== true) {
         throw new Error(result.error || "Unable to sign out.");
       }
@@ -224,7 +237,7 @@ export default function TikTokPublisherPage() {
     setNotice("Looking for the latest video from Quran_rendering...");
     try {
       const listResponse = await fetch("/api/tiktok/pending", { cache: "no-store" });
-      const list = await listResponse.json();
+      const list = await readApiJson(listResponse, "Pending video list");
       if (!listResponse.ok || list.success !== true) throw new Error(list.error || "Unable to load available videos.");
       const videos = Array.isArray(list.videos) ? list.videos : [];
       setPendingCount(videos.length);
@@ -271,7 +284,7 @@ export default function TikTokPublisherPage() {
       form.set("video", file, file.name);
       form.set("consent", "yes");
       const response = await fetch("/api/tiktok/draft", { method: "POST", body: form });
-      const result = await response.json();
+      const result = await readApiJson(response, "TikTok draft upload");
       if (!response.ok || result.success !== true) throw new Error(result.message || result.error || "تعذر رفع الفيديو إلى TikTok.");
       setKind("success");
       setNotice("تم رفع الفيديو إلى TikTok كمسودة. افتح تطبيق TikTok لمراجعته وإضافة الوصف والإعدادات ثم نشره بنفسك. لم يُنشر تلقائياً.");
