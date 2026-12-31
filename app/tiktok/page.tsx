@@ -112,9 +112,7 @@ export default function TikTokPublisherPage() {
   const commercialSelectionValid = !commercialContent || promotesOwnBrand || brandedContent;
   const brandedPrivacyValid = !(commercialContent && brandedContent && privacy === "SELF_ONLY");
   const canPublish = Boolean(
-    connected && file && duration !== null && consent && privacy &&
-    privacyOptions.includes(privacy) && commercialSelectionValid &&
-    brandedPrivacyValid && !busy && durationOk
+    connected && file && duration !== null && consent && !busy && durationOk
   );
 
   async function logoutTikTok() {
