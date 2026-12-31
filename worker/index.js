@@ -127,6 +127,76 @@ async function handleCreatorInfo(request, env) {
   }
 }
 
+
+async function handleDraftUpload(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  if (origin !== "https://nasamat-quran-publisher.pages.dev") {
+    return jsonResponse({ success: false, error: "Invalid request origin." }, 403);
+  }
+  const account = await getSessionAccount(request, env);
+  if (!account) return jsonResponse({ success: false, error: "TikTok account session expired. Reconnect the account." }, 401);
+
+  let form;
+  try { form = await request.formData(); }
+  catch { return jsonResponse({ success: false, error: "Invalid upload form." }, 400); }
+
+  const video = form.get("video");
+  if (form.get("consent") !== "yes") return jsonResponse({ success: false, error: "Explicit consent is required for every upload." }, 400);
+  if (!video || typeof video.arrayBuffer !== "function") return jsonResponse({ success: false, error: "Choose an MP4 video first." }, 400);
+  if (video.size < 1 || video.size > 64 * 1024 * 1024) return jsonResponse({ success: false, error: "Video must be between 1 byte and 64 MiB." }, 413);
+  if ((video.type || "").toLowerCase() !== "video/mp4" && !String(video.name || "").toLowerCase().endsWith(".mp4")) {
+    return jsonResponse({ success: false, error: "MP4 video required." }, 415);
+  }
+
+  const videoBytes = await video.arrayBuffer();
+  if (videoBytes.byteLength !== video.size || videoBytes.byteLength === 0) {
+    return jsonResponse({ success: false, error: "Video size validation failed." }, 400);
+  }
+
+  const initResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + account.access_token, "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ source_info: {
+      source: "FILE_UPLOAD",
+      video_size: videoBytes.byteLength,
+      chunk_size: videoBytes.byteLength,
+      total_chunk_count: 1,
+    } }),
+  });
+  const initResult = await initResponse.json();
+  const uploadUrl = initResult?.data?.upload_url;
+  const publishId = initResult?.data?.publish_id;
+  if (!initResponse.ok || initResult?.error?.code !== "ok" || !uploadUrl || !publishId) {
+    console.error("TikTok draft initialization failed:", {
+      httpStatus: initResponse.status, apiCode: initResult?.error?.code || "unknown",
+      logId: initResult?.error?.log_id || null,
+    });
+    return jsonResponse({
+      success: false,
+      error: initResult?.error?.code || "TikTok draft upload initialization failed.",
+      message: initResult?.error?.message || "TikTok rejected the draft upload.",
+    }, initResponse.status === 403 ? 403 : 502);
+  }
+
+  const uploadResponse = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "video/mp4",
+      "Content-Length": String(videoBytes.byteLength),
+      "Content-Range": "bytes 0-" + (videoBytes.byteLength - 1) + "/" + videoBytes.byteLength,
+    },
+    body: videoBytes,
+  });
+  if (!uploadResponse.ok) {
+    console.error("TikTok draft media transfer failed:", { httpStatus: uploadResponse.status });
+    return jsonResponse({ success: false, error: "TikTok video transfer failed. Check TikTok inbox before retrying." }, 502);
+  }
+  return jsonResponse({
+    success: true, status: "uploaded_to_inbox", publish_id: publishId,
+    message: "Video uploaded to TikTok inbox as a draft. Open TikTok to edit and publish it.",
+  }, 202);
+}
+
 async function handleDirectPost(request, env) {
   const origin = request.headers.get("Origin") || "";
   if (origin !== "https://nasamat-quran-publisher.pages.dev") {
@@ -1005,6 +1075,10 @@ export default {
 
       if (request.method === "GET" && url.pathname === "/api/tiktok/creator-info") {
         return await handleCreatorInfo(request, env);
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/tiktok/draft") {
+        return await handleDraftUpload(request, env);
       }
 
       if (request.method === "POST" && url.pathname === "/api/tiktok/publish") {
