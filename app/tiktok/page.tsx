@@ -140,7 +140,7 @@ export default function TikTokPublisherPage() {
         type: blob.type || item.content_type || "video/mp4",
       });
       setFile(imported);
-      setCaption(item.filename.replace(/\\.mp4$/i, ""));
+      setCaption(item.filename.replace(/\.mp4$/i, ""));
       setConsent(false);
       setPostUrl("");
       setPublishId("");
@@ -342,10 +342,10 @@ export default function TikTokPublisherPage() {
                   onChange={(event) => void chooseLibraryVideo(event.target.value)}
                   className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-normal">
                   <option value="">{libraryLoading ? "جارٍ تحميل المكتبة..." : "اختر فيديو من مكتبتك"}</option>
-                  {libraryVideos.map((item) => <option key={item.id} value={item.id}>{item.filename}</option>)}
+                  {libraryVideos.length === 0 && !libraryLoading && <option value="" disabled>لا توجد فيديوهات MP4 محفوظة في مكتبتك حالياً</option>}{libraryVideos.map((item) => <option key={item.id} value={item.id}>{item.filename}</option>)}
                 </select>
               </label>
-              <div className="text-center text-xs font-bold text-slate-400">— أو —</div>
+              <a href="/dashboard/library" className="inline-flex text-xs font-bold text-emerald-800 hover:underline">فتح مكتبة الفيديوهات وإدارة ملفاتك ←</a>\n              <div className="text-center text-xs font-bold text-slate-400">— أو —</div>
               <label className="block cursor-pointer rounded-xl border border-dashed border-emerald-700/40 bg-emerald-50/50 p-4 text-center">
                 <span className="block text-sm font-black text-emerald-900">اختيار فيديو من الجهاز</span>
                 <span className="mt-1 block text-xs text-slate-500">MP4 · الحد الأقصى 64 ميغابايت</span>
