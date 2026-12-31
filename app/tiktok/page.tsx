@@ -14,6 +14,15 @@ type CreatorInfo = {
   max_video_post_duration_sec?: number;
 };
 type NoticeKind = "info" | "success" | "error";
+type LibraryVideo = {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+  created_at: number;
+};
 
 const privacyLabels: Record<Visibility, string> = {
   PUBLIC_TO_EVERYONE: "Public — Everyone",
@@ -28,6 +37,9 @@ export default function TikTokPublisherPage() {
   const [creatorLoading, setCreatorLoading] = useState(true);
   const [creatorError, setCreatorError] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [libraryVideos, setLibraryVideos] = useState<LibraryVideo[]>([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [selectedLibraryVideo, setSelectedLibraryVideo] = useState("");
   const [preview, setPreview] = useState("");
   const [caption, setCaption] = useState("");
   const [privacy, setPrivacy] = useState<Visibility | "">("");
@@ -85,6 +97,63 @@ export default function TikTokPublisherPage() {
     // Creator information must be fetched freshly whenever this page is rendered.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadLibrary() {
+      setLibraryLoading(true);
+      try {
+        const response = await fetch("/api/studio/media", { credentials: "same-origin", cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "تعذر تحميل مكتبة الفيديوهات.");
+        if (active) setLibraryVideos(Array.isArray(data.media) ? data.media.filter((item: LibraryVideo) =>
+          item.content_type === "video/mp4" || item.filename?.toLowerCase().endsWith(".mp4")) : []);
+      } catch (error) {
+        if (active) {
+          setLibraryVideos([]);
+          setKind("error");
+          setNotice(error instanceof Error ? error.message : "تعذر تحميل مكتبة الفيديوهات.");
+        }
+      } finally {
+        if (active) setLibraryLoading(false);
+      }
+    }
+    void loadLibrary();
+    return () => { active = false; };
+  }, []);
+
+  async function chooseLibraryVideo(id: string) {
+    setSelectedLibraryVideo(id);
+    if (!id) return;
+    setImporting(true);
+    setKind("info");
+    setNotice("جارٍ تحميل الفيديو المختار من مكتبتك...");
+    try {
+      const item = libraryVideos.find((video) => video.id === id);
+      if (!item) throw new Error("الفيديو المحدد غير موجود في المكتبة.");
+      const response = await fetch("/api/studio/media/" + encodeURIComponent(id) + "/download", {
+        credentials: "same-origin", cache: "no-store",
+      });
+      if (!response.ok) throw new Error("تعذر تنزيل الفيديو من مكتبة نسمات.");
+      const blob = await response.blob();
+      const imported = new File([blob], item.filename || "Nasamat-video.mp4", {
+        type: blob.type || item.content_type || "video/mp4",
+      });
+      setFile(imported);
+      setCaption(item.filename.replace(/\\.mp4$/i, ""));
+      setConsent(false);
+      setPostUrl("");
+      setPublishId("");
+      setKind("success");
+      setNotice("تم اختيار الفيديو من مكتبة نسمات. راجع المعاينة ثم أكد الموافقة قبل رفعه كمسودة.");
+    } catch (error) {
+      setKind("error");
+      setNotice(error instanceof Error ? error.message : "تعذر تحميل الفيديو المختار.");
+      setSelectedLibraryVideo("");
+    } finally {
+      setImporting(false);
+    }
+  }
 
   useEffect(() => {
     if (!file) {
@@ -261,6 +330,40 @@ export default function TikTokPublisherPage() {
               <p className="mt-2 text-sm leading-7 text-slate-600">
                 سيرسل نسمات الفيديو إلى صندوق وارد TikTok فقط. لن يُنشر تلقائياً؛ افتح TikTok لمراجعته وإضافة الوصف والإعدادات ثم اضغط نشر بنفسك.
               </p>
+            </div>
+            <div className="space-y-4 rounded-2xl border border-slate-200 p-4">
+              <div>
+                <h3 className="font-black">اختر الفيديو الذي تريد إرساله</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-500">يمكنك استيراد فيديو محفوظ في مكتبة نسمات أو اختيار ملف MP4 من جهازك.</p>
+              </div>
+              <label className="block text-sm font-bold text-slate-700">
+                فيديوهات مكتبة نسمات
+                <select value={selectedLibraryVideo} disabled={libraryLoading || importing || busy}
+                  onChange={(event) => void chooseLibraryVideo(event.target.value)}
+                  className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-normal">
+                  <option value="">{libraryLoading ? "جارٍ تحميل المكتبة..." : "اختر فيديو من مكتبتك"}</option>
+                  {libraryVideos.map((item) => <option key={item.id} value={item.id}>{item.filename}</option>)}
+                </select>
+              </label>
+              <div className="text-center text-xs font-bold text-slate-400">— أو —</div>
+              <label className="block cursor-pointer rounded-xl border border-dashed border-emerald-700/40 bg-emerald-50/50 p-4 text-center">
+                <span className="block text-sm font-black text-emerald-900">اختيار فيديو من الجهاز</span>
+                <span className="mt-1 block text-xs text-slate-500">MP4 · الحد الأقصى 64 ميغابايت</span>
+                <input type="file" accept="video/mp4,.mp4" disabled={busy || importing}
+                  onChange={(event) => {
+                    const chosen = event.target.files?.[0] || null;
+                    setFile(chosen);
+                    setSelectedLibraryVideo("");
+                    setConsent(false);
+                    setPostUrl("");
+                    setPublishId("");
+                  }} className="mt-3 block w-full text-xs" />
+              </label>
+              {file && <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                <p className="font-bold text-slate-800">الفيديو المحدد: {file.name}</p>
+                <p className="mt-1 text-xs text-slate-500">{(file.size / (1024 * 1024)).toFixed(1)} MB</p>
+              </div>}
+              {preview && <video src={preview} controls playsInline className="mx-auto max-h-[420px] w-auto max-w-full rounded-xl bg-black" />}
             </div>
             <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-7 text-sky-900">
               <strong>طريقة العمل المؤقتة:</strong> Upload to TikTok (Draft Upload). لا تتطلب تدقيق Direct Post، لكنها لا تنشر الفيديو مباشرة من نسمات.
