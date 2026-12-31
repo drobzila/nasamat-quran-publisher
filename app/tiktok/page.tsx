@@ -463,7 +463,7 @@ export default function TikTokPublisherPage() {
             {publishId && <p className="break-all text-xs text-slate-500">Publish ID: {publishId}</p>}
             {postUrl && <a href={postUrl} target="_blank" rel="noreferrer"
               className="block rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-bold text-emerald-900 hover:bg-emerald-100">
-              Open published post on TikTok ↗
+              Open TikTok to verify the published video ↗
             </a>}
             {notice && <p role="status" aria-live="polite" className={"rounded-xl px-4 py-3 text-sm leading-6 " +
               (kind === "success" ? "bg-emerald-50 text-emerald-800" : kind === "error" ? "bg-rose-50 text-rose-800" : "bg-sky-50 text-sky-800")}>{notice}</p>}
